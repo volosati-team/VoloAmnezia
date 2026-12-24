@@ -109,7 +109,7 @@ jobs:
         deploy/build.sh -t android --abi armeabi-v7a --sign
 
         VERSION=$(grep CMAKE_PROJECT_VERSION:STATIC deploy/build/CMakeCache.txt | cut -d= -f2)
-        APK=$(find deploy/build/client/android-build -name '*-armeabi-v7a-release.apk' | head -n 1)
+        APK=$(find deploy/build/client/android-build -name 'android-build-release-signed.apk' | head -n 1)
         cp "$APK" "$OUT/VoloAmnezia_${VERSION}_android9-10_armeabi-v7a.apk"
 
         "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$OUT/VoloAmnezia_${VERSION}_android9-10_armeabi-v7a.apk"
