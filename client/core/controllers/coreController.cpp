@@ -2,6 +2,9 @@
 
 #include <QCoreApplication>
 #include <QDirIterator>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QTranslator>
 #include <QTimer>
 
@@ -32,6 +35,11 @@ CoreController::CoreController(const QSharedPointer<VpnConnection> &vpnConnectio
     : QObject(parent), m_vpnConnection(vpnConnection), m_settings(settings), m_engine(engine)
 {
     initRepositories();
+#ifdef Q_OS_ANDROID
+    if (!skipPlatformControllerInit) {
+        seedVoloSplitTunnelingSites();
+    }
+#endif
     initCoreControllers();
     initModels();
     initControllers();
@@ -274,8 +282,118 @@ void CoreController::initAndroidController()
     if (m_engine) {
         m_engine->addImageProvider(QLatin1String("installedAppImage"), new InstalledAppsImageProvider);
     }
+
+    seedVoloSplitTunnelingApps();
 #endif
 }
+
+#ifdef Q_OS_ANDROID
+void CoreController::seedVoloSplitTunnelingSites()
+{
+    if (m_settings->value("Conf/voloSeedSitesVersion", 0).toInt() >= 1) {
+        return;
+    }
+
+    const bool hasUserSites = m_appSettingsRepository->routeMode() != RouteMode::VpnAllSites
+            || !m_appSettingsRepository->vpnSites(RouteMode::VpnAllExceptSites).isEmpty()
+            || !m_appSettingsRepository->vpnSites(RouteMode::VpnOnlyForwardSites).isEmpty();
+    if (hasUserSites) {
+        m_settings->setValue("Conf/voloSeedSitesVersion", 1);
+        return;
+    }
+
+    QFile file(":/volo/amnezia-ip-lite.json");
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+
+    m_appSettingsRepository->setRouteMode(RouteMode::VpnAllExceptSites);
+    m_appSettingsRepository->setSitesSplitTunnelingEnabled(true);
+
+    IpSplitTunnelingController importer(m_appSettingsRepository);
+    QString errorMessage;
+    if (!importer.importSitesFromJson(file.readAll(), true, errorMessage)) {
+        m_appSettingsRepository->setRouteMode(RouteMode::VpnAllSites);
+        m_appSettingsRepository->setSitesSplitTunnelingEnabled(false);
+        return;
+    }
+
+    m_settings->setValue("Conf/voloSeedSitesVersion", 1);
+}
+
+void CoreController::seedVoloSplitTunnelingApps()
+{
+    if (m_settings->value("Conf/voloSeedAppsVersion", 0).toInt() >= 1) {
+        return;
+    }
+
+    const bool hasUserApps = m_appSettingsRepository->appsRouteMode() != AppsRouteMode::VpnAllApps
+            || !m_appSettingsRepository->vpnApps(AppsRouteMode::VpnAllExceptApps).isEmpty()
+            || !m_appSettingsRepository->vpnApps(AppsRouteMode::VpnOnlyForwardApps).isEmpty();
+    if (hasUserApps) {
+        m_settings->setValue("Conf/voloSeedAppsVersion", 1);
+        return;
+    }
+
+    const QJsonArray installedApps = AndroidController::instance()->getAppList();
+    if (installedApps.isEmpty()) {
+        return;
+    }
+
+    static const QStringList wantedPackages = {
+        "ru.rostel",
+        "ru.vk.store",
+        "com.vk.im",
+        "ru.mts.mymts",
+        "ru.megafon.mlk",
+        "ru.beeline.services",
+        "ru.sberbankmobile",
+        "com.idamob.tinkoff.android",
+        "ru.vtb24.mobilebanking.android",
+        "ru.alfabank.mobile.android",
+        "ru.gazprombank.android.mobilebank.app",
+        "ru.pochtabank.android",
+        "ru.ozon.fintech.bank",
+        "com.wildberries.ru",
+        "ru.ozon.app.android",
+        "com.avito.android",
+        "ru.yandex.searchplugin",
+        "ru.yandex.taxi",
+        "ru.yandex.market",
+        "com.yandex.browser",
+        "ru.yandex.music",
+        "ru.yandex.disk",
+        "ru.yandex.edadeal",
+        "com.vkontakte.android",
+        "com.vk.messenger",
+        "ru.mail.mailapp",
+        "ru.megafon.android",
+        "com.tele2.mytele2",
+        "ru.yota.android"
+    };
+
+    QVector<InstalledAppInfo> apps;
+    for (const QJsonValue &value : installedApps) {
+        const QJsonObject appObject = value.toObject();
+        const QString packageName = appObject.value("package").toString();
+        if (!wantedPackages.contains(packageName)) {
+            continue;
+        }
+        QString appName = appObject.value("name").toString();
+        if (appName.isEmpty()) {
+            appName = packageName;
+        }
+        apps.append({ appName, packageName, QString() });
+    }
+
+    m_appSettingsRepository->setAppsRouteMode(AppsRouteMode::VpnAllExceptApps);
+    m_appSettingsRepository->setVpnApps(AppsRouteMode::VpnAllExceptApps, apps);
+    m_appSettingsRepository->setAppsSplitTunnelingEnabled(!apps.isEmpty());
+    m_appSplitTunnelingController->setRouteMode(AppsRouteMode::VpnAllExceptApps);
+    m_appSplitTunnelingUiController->updateModel();
+    m_settings->setValue("Conf/voloSeedAppsVersion", 1);
+}
+#endif
 
 void CoreController::initAppleController()
 {

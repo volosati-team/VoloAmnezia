@@ -157,6 +157,10 @@ private:
     void initLogging();
     void initSignalHandlers();
     void setQmlContextProperty(const QString &name, QObject *value);
+#ifdef Q_OS_ANDROID
+    void seedVoloSplitTunnelingSites();
+    void seedVoloSplitTunnelingApps();
+#endif
 
     QQmlApplicationEngine *m_engine {}; // TODO use parent child system here?
     SecureQSettings* m_settings;

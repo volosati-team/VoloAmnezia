@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/volo">
+        <file alias="amnezia-ip-lite.json">amnezia-ip-lite.json</file>
+    </qresource>
+</RCC>
