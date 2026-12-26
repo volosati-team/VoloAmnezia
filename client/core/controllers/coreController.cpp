@@ -470,18 +470,26 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
         appsApplied = true;
     }
 
-    if (manual) {
-        QString message;
-        if (sitesApplied && appsApplied) {
-            message = tr("Volo: updated %1 sites, %2 apps").arg(sitesCount).arg(appsCount);
-        } else if (sitesApplied) {
-            message = tr("Volo: updated %1 sites, apps not updated").arg(sitesCount);
-        } else if (appsApplied) {
-            message = tr("Volo: updated %1 apps, sites not updated").arg(appsCount);
+    bool keyImported = false;
+    const QString premiumKey = configObject.value("premium_key").toString();
+    if (premiumKey.startsWith("vpn://") && m_serversRepository->serversCount() == 0) {
+        const ImportController::ImportResult importResult = m_importController->extractConfigFromData(premiumKey);
+        if (importResult.errorCode == ErrorCode::NoError && !importResult.config.isEmpty()) {
+            m_importController->importConfig(importResult.config);
+            keyImported = true;
         } else {
-            message = tr("Volo: update failed");
+            qWarning() << "Volo premium key import failed";
         }
-        AndroidController::instance()->showToast(message);
+    }
+
+    if (manual) {
+        QStringList parts;
+        parts << (sitesApplied ? QString("sites %1").arg(sitesCount) : QString("sites failed"));
+        parts << (appsApplied ? QString("apps %1").arg(appsCount) : QString("apps failed"));
+        if (keyImported) {
+            parts << QString("key added");
+        }
+        AndroidController::instance()->showToast(QString("Volo: ") + parts.join(", "));
     }
 }
 #endif

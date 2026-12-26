@@ -287,7 +287,20 @@ class AmneziaActivity : QtActivity() {
             val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) } ?: return@launch
             val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) } ?: return@launch
             qtInitialized.await()
-            QtAndroidController.onVoloConfig(config, sites, false)
+            QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites, false)
+        }
+    }
+
+    private fun resolveVoloPremiumKey(configJson: String): String {
+        return try {
+            val config = JSONObject(configJson)
+            val key = VoloSecret.resolvePremiumKey(config) ?: return configJson
+            config.put("premium_key", key)
+            config.remove("premium_key_enc")
+            config.toString()
+        } catch (e: Exception) {
+            Log.w(TAG, "Volo config key resolve failed: ${e.message}")
+            configJson
         }
     }
 
@@ -299,7 +312,7 @@ class AmneziaActivity : QtActivity() {
             if (config == null) {
                 Toast.makeText(this@AmneziaActivity, R.string.volo_toast_no_connection, Toast.LENGTH_LONG).show()
             } else {
-                QtAndroidController.onVoloConfig(config, sites ?: "", true)
+                QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites ?: "", true)
             }
             moveTaskToBack(false)
         }
