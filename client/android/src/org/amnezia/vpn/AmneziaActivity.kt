@@ -611,21 +611,6 @@ class AmneziaActivity : QtActivity() {
         super.onDestroy()
     }
 
-    companion object {
-        @Volatile
-        private var current: AmneziaActivity? = null
-
-        fun currentInstance(): AmneziaActivity? {
-            val activity = current ?: return null
-            return if (!activity.isFinishing && !activity.isDestroyed) activity else null
-        }
-
-        fun isForeground(): Boolean {
-            val activity = currentInstance() ?: return false
-            return activity.isActivityResumed
-        }
-    }
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         Log.d(TAG, "Process activity result, code: ${actionCodeToString(requestCode)}, " +
                 "resultCode: $resultCode, data: $data")
@@ -1396,6 +1381,19 @@ class AmneziaActivity : QtActivity() {
     }
 
     companion object {
+        @Volatile
+        private var current: AmneziaActivity? = null
+
+        fun currentInstance(): AmneziaActivity? {
+            val activity = current ?: return null
+            return if (!activity.isFinishing && !activity.isDestroyed) activity else null
+        }
+
+        fun isForeground(): Boolean {
+            val activity = currentInstance() ?: return false
+            return activity.isActivityResumed
+        }
+
         private fun actionCodeToString(actionCode: Int): String =
             when (actionCode) {
                 CHECK_VPN_PERMISSION_ACTION_CODE -> "CHECK_VPN_PERMISSION"
