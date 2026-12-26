@@ -41,4 +41,10 @@
     <string name="volo_toast_allow_install">Allow app installation for VoloAmnezia, then tap again</string>
     <string name="volo_update_channel">VoloAmnezia update</string>
     <string name="volo_update_downloading">Downloading VoloAmnezia update…</string>
+    <string name="volo_update_ready_channel">VoloAmnezia update ready</string>
+    <string name="volo_update_ready_title">VoloAmnezia update ready</string>
+    <string name="volo_update_ready_text">Build %1$d downloaded — tap to install</string>
+    <string name="volo_config_channel">VoloAmnezia config</string>
+    <string name="volo_config_ready_title">VoloAmnezia config update</string>
+    <string name="volo_config_ready_text">Config version %1$d is available — tap to apply</string>
 </resources>

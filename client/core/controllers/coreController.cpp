@@ -8,6 +8,8 @@
 #include <QTranslator>
 #include <QTimer>
 
+#include <memory>
+
 #include "core/utils/selfhosted/sshSession.h"
 #include "core/controllers/selfhosted/installController.h"
 #include "core/controllers/selfhosted/importController.h"
@@ -314,8 +316,8 @@ void CoreController::initAndroidController()
     }
 
     connect(AndroidController::instance(), &AndroidController::voloConfigReady, this,
-            [this](const QString &configJson, const QString &sitesJson, bool manual) {
-                applyVoloRemoteConfig(configJson, sitesJson, manual);
+            [this](const QString &configJson, const QString &sitesJson, bool manual, bool reconnect) {
+                applyVoloRemoteConfig(configJson, sitesJson, manual, reconnect);
             });
 
     if (m_engine) {
@@ -420,7 +422,7 @@ void CoreController::seedVoloSplitTunnelingApps()
     m_settings->setValue("Conf/voloSeedAppsVersion", 2);
 }
 
-void CoreController::applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual)
+void CoreController::applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual, bool reconnect)
 {
     QJsonParseError parseError;
     const QJsonDocument configDocument = QJsonDocument::fromJson(configJson.toUtf8(), &parseError);
@@ -489,6 +491,24 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
             parts << QString("key added");
         }
         AndroidController::instance()->showToast(QString("Volo: ") + parts.join(", "));
+    }
+
+    if (reconnect && m_connectionUiController && m_connectionUiController->isConnected()) {
+        m_connectionUiController->closeConnection();
+        auto *timer = new QTimer(this);
+        auto attempts = std::make_shared<int>(0);
+        timer->setInterval(200);
+        connect(timer, &QTimer::timeout, this, [this, timer, attempts]() {
+            if (!m_connectionUiController->isConnected() && !m_connectionUiController->isConnectionInProgress()) {
+                timer->stop();
+                timer->deleteLater();
+                m_connectionUiController->openConnection();
+            } else if (++(*attempts) >= 50) {
+                timer->stop();
+                timer->deleteLater();
+            }
+        });
+        timer->start();
     }
 }
 #endif

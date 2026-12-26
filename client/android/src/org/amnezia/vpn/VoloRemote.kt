@@ -12,7 +12,7 @@ import org.amnezia.vpn.util.Log
 
 object VoloRemote {
     private const val TAG = "VoloRemote"
-    const val APP_BUILD = 4
+    const val APP_BUILD = 5
     const val CONFIG_PATH = "volo-config/volo-config.json"
     const val SITES_PATH = "volo-config/volo-sites.json"
     private const val REPO = "volosati-team/VoloAmnezia"

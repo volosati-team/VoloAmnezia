@@ -99,7 +99,7 @@ bool AndroidController::initialize()
         {"onFileOpened", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onFileOpened)},
         {"onFileSaved", "(ZZ)V", reinterpret_cast<void *>(onFileSaved)},
         {"onConfigImported", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onConfigImported)},
-        {"onVoloConfig", "(Ljava/lang/String;Ljava/lang/String;Z)V", reinterpret_cast<void *>(onVoloConfig)},
+        {"onVoloConfig", "(Ljava/lang/String;Ljava/lang/String;ZZ)V", reinterpret_cast<void *>(onVoloConfig)},
         {"onAuthResult", "(Z)V", reinterpret_cast<void *>(onAuthResult)},
         {"decodeQrCode", "(Ljava/lang/String;)Z", reinterpret_cast<bool *>(decodeQrCode)},
         {"onImeInsetsChanged", "(I)V", reinterpret_cast<void *>(onImeInsetsChanged)},
@@ -660,14 +660,15 @@ void AndroidController::onConfigImported(JNIEnv *env, jobject thiz, jstring data
 }
 
 // static
-void AndroidController::onVoloConfig(JNIEnv *env, jobject thiz, jstring configJson, jstring sitesJson, jboolean manual)
+void AndroidController::onVoloConfig(JNIEnv *env, jobject thiz, jstring configJson, jstring sitesJson, jboolean manual, jboolean reconnect)
 {
     Q_UNUSED(thiz);
 
     emit AndroidController::instance()->voloConfigReady(
         AndroidUtils::convertJString(env, configJson),
         AndroidUtils::convertJString(env, sitesJson),
-        manual != JNI_FALSE);
+        manual != JNI_FALSE,
+        reconnect != JNI_FALSE);
 }
 
 // static

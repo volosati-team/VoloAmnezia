@@ -41,4 +41,10 @@
     <string name="volo_toast_allow_install">Разрешите установку приложений для VoloAmnezia и нажмите ещё раз</string>
     <string name="volo_update_channel">Обновление VoloAmnezia</string>
     <string name="volo_update_downloading">Скачиваю обновление VoloAmnezia…</string>
+    <string name="volo_update_ready_channel">Обновление VoloAmnezia готово</string>
+    <string name="volo_update_ready_title">Обновление VoloAmnezia готово</string>
+    <string name="volo_update_ready_text">Сборка %1$d скачана — нажмите, чтобы установить</string>
+    <string name="volo_config_channel">Конфигурация VoloAmnezia</string>
+    <string name="volo_config_ready_title">Обновление конфигурации VoloAmnezia</string>
+    <string name="volo_config_ready_text">Доступна версия конфигурации %1$d — нажмите, чтобы применить</string>
 </resources>

@@ -209,9 +209,10 @@ class AmneziaActivity : QtActivity() {
         pendingOpenFileUri = savedInstanceState?.getString(KEY_PENDING_OPEN_FILE_URI)
         openFileDeliveryScheduled = false
         registerBroadcastReceivers()
+        current = this
         val voloAction = intent?.getStringExtra(VOLO_EXTRA_ACTION)
         intent?.let(::processIntent)
-        if (voloAction != VOLO_ACTION_REFRESH) {
+        if (voloAction != VOLO_ACTION_REFRESH && voloAction != VOLO_ACTION_AUTO_CONFIG) {
             startVoloAutoSync()
         }
         runBlocking { vpnProto = proto.await() }
@@ -278,6 +279,11 @@ class AmneziaActivity : QtActivity() {
                     intent.removeExtra(VOLO_EXTRA_ACTION)
                     VoloUpdater.start(this)
                 }
+
+                VOLO_ACTION_AUTO_CONFIG -> {
+                    intent.removeExtra(VOLO_EXTRA_ACTION)
+                    refreshVoloConfigAuto()
+                }
             }
         }
     }
@@ -287,8 +293,46 @@ class AmneziaActivity : QtActivity() {
             val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) } ?: return@launch
             val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) } ?: return@launch
             qtInitialized.await()
-            QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites, false)
+            val version = configVersion(config)
+            val applied = VoloAutoUpdate.appliedConfigVersion()
+            val reconnect = applied > 0 && version > 0 && version != applied
+            QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites, false, reconnect)
             applyVoloUpdateState(config)
+            VoloAutoUpdate.recordConfigApplied(applicationContext, config)
+        }
+    }
+
+    private fun configVersion(configJson: String): Int {
+        return try {
+            VoloAutoUpdate.configVersion(JSONObject(configJson))
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    @Suppress("unused")
+    fun applyVoloConfigFromAuto(configJson: String, reconnect: Boolean) {
+        mainScope.launch {
+            val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) } ?: return@launch
+            qtInitialized.await()
+            QtAndroidController.onVoloConfig(resolveVoloPremiumKey(configJson), sites, false, reconnect)
+            applyVoloUpdateState(configJson)
+            VoloAutoUpdate.recordConfigApplied(applicationContext, configJson)
+        }
+    }
+
+    private fun refreshVoloConfigAuto() {
+        mainScope.launch {
+            val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) }
+            val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) }
+            if (config != null && sites != null) {
+                qtInitialized.await()
+                val applied = VoloAutoUpdate.appliedConfigVersion()
+                QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites, false, applied > 0)
+                applyVoloUpdateState(config)
+                VoloAutoUpdate.recordConfigApplied(applicationContext, config)
+            }
+            moveTaskToBack(false)
         }
     }
 
@@ -323,8 +367,9 @@ class AmneziaActivity : QtActivity() {
             if (config == null) {
                 Toast.makeText(this@AmneziaActivity, R.string.volo_toast_no_connection, Toast.LENGTH_LONG).show()
             } else {
-                QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites ?: "", true)
+                QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites ?: "", true, true)
                 applyVoloUpdateState(config)
+                VoloAutoUpdate.recordConfigApplied(applicationContext, config)
             }
             moveTaskToBack(false)
         }
@@ -559,8 +604,26 @@ class AmneziaActivity : QtActivity() {
         Log.d(TAG, "Destroy Amnezia activity")
         unregisterBroadcastReceiver(notificationStateReceiver)
         notificationStateReceiver = null
+        if (current === this) {
+            current = null
+        }
         mainScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        private var current: AmneziaActivity? = null
+
+        fun currentInstance(): AmneziaActivity? {
+            val activity = current ?: return null
+            return if (!activity.isFinishing && !activity.isDestroyed) activity else null
+        }
+
+        fun isForeground(): Boolean {
+            val activity = currentInstance() ?: return false
+            return activity.isActivityResumed
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

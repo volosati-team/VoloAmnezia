@@ -2,6 +2,7 @@ package org.amnezia.vpn
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -27,7 +28,10 @@ import org.json.JSONObject
 object VoloUpdater {
     private const val TAG = "VoloUpdater"
     private const val CHANNEL_ID = "volo_update"
-    private const val NOTIFICATION_ID = 0x701
+    private const val READY_CHANNEL_ID = "volo_update_ready"
+    const val PROGRESS_NOTIFICATION_ID = 0x701
+    const val SERVICE_NOTIFICATION_ID = 0x703
+    private const val READY_NOTIFICATION_ID = 0x704
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -37,6 +41,9 @@ object VoloUpdater {
             update(context)
         }
     }
+
+    fun apkFile(context: Context): File =
+        File(File(context.filesDir, "volo-update").apply { mkdirs() }, "volo-update.apk")
 
     private suspend fun update(context: Context) {
         val configText = VoloRemote.fetchText(VoloRemote.CONFIG_PATH)
@@ -77,12 +84,14 @@ object VoloUpdater {
             }
             return
         }
-        val dir = File(context.filesDir, "volo-update").apply { mkdirs() }
-        val apkFile = File(dir, "volo-update.apk")
-        val partFile = File(dir, "volo-update.apk.part")
+        val apkFile = apkFile(context)
+        val partFile = File(apkFile.parentFile, "volo-update.apk.part")
         var downloaded = false
         for (url in apkUrls) {
-            if (VoloRemote.downloadApk(url, partFile) { percent -> notifyProgress(context, percent) }) {
+            if (VoloRemote.downloadApk(url, partFile) { percent ->
+                    notifyProgress(context, PROGRESS_NOTIFICATION_ID, percent)
+                }
+            ) {
                 if (partFile.renameTo(apkFile)) {
                     downloaded = true
                     break
@@ -90,27 +99,92 @@ object VoloUpdater {
             }
             partFile.delete()
         }
-        cancelProgress(context)
+        cancelProgress(context, PROGRESS_NOTIFICATION_ID)
         if (!downloaded) {
             toast(context, context.getString(R.string.volo_toast_update_failed))
             return
         }
-        install(context, apkFile)
+        VoloAutoUpdate.markDownloadedBuild(context, latestBuild)
+        if (install(context, apkFile)) {
+            VoloAutoUpdate.markPromptedBuild(latestBuild)
+            VoloAutoUpdate.saveReconnectState()
+        } else {
+            toast(context, context.getString(R.string.volo_toast_update_failed))
+        }
     }
 
-    private fun install(context: Context, apkFile: File) {
+    suspend fun runAutoUpdate(context: Context, configText: String) {
+        val config = try {
+            JSONObject(configText)
+        } catch (e: Exception) {
+            Log.w(TAG, "Invalid config: ${e.message}")
+            return
+        }
+        val latestBuild = config.optInt("build", 0)
+        if (latestBuild <= VoloRemote.APP_BUILD) {
+            return
+        }
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            notifyInstallPermission(context)
+            return
+        }
+        val apkUrls = stringList(config.optJSONArray("apk_urls"))
+        if (apkUrls.isEmpty()) {
+            return
+        }
+        val apkFile = apkFile(context)
+        val partFile = File(apkFile.parentFile, "volo-update.apk.part")
+        var downloaded = false
+        for (url in apkUrls) {
+            if (VoloRemote.downloadApk(url, partFile) { percent ->
+                    notifyProgress(context, SERVICE_NOTIFICATION_ID, percent)
+                }
+            ) {
+                if (partFile.renameTo(apkFile)) {
+                    downloaded = true
+                    break
+                }
+            }
+            partFile.delete()
+        }
+        if (!downloaded) {
+            return
+        }
+        VoloAutoUpdate.markDownloadedBuild(context, latestBuild)
+        VoloAutoUpdate.saveReconnectState()
+        if (promptInstall(context, apkFile, latestBuild, AmneziaActivity.isForeground())) {
+            VoloAutoUpdate.markPromptedBuild(latestBuild)
+        }
+    }
+
+    fun promptInstall(context: Context, apkFile: File, build: Int, foreground: Boolean): Boolean {
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            notifyInstallPermission(context)
+            return false
+        }
+        if (foreground || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return install(context, apkFile)
+        }
+        notifyInstallReady(context, apkFile, build)
+        return true
+    }
+
+    private fun installIntent(context: Context, apkFile: File): Intent? {
         val uri = try {
             FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITY, apkFile)
         } catch (e: Exception) {
             Log.e(TAG, "FileProvider failed: ${e.message}")
-            toast(context, context.getString(R.string.volo_toast_update_failed))
-            return
+            return null
         }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
+        return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             clipData = ClipData.newRawUri("apk", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+    }
+
+    private fun install(context: Context, apkFile: File): Boolean {
+        val intent = installIntent(context, apkFile) ?: return false
         mainHandler.post {
             try {
                 context.startActivity(intent)
@@ -118,6 +192,81 @@ object VoloUpdater {
                 Log.w(TAG, "Package installer unavailable: ${e.message}")
                 toast(context, context.getString(R.string.volo_toast_update_failed))
             }
+        }
+        return true
+    }
+
+    private fun notifyInstallReady(context: Context, apkFile: File, build: Int) {
+        val intent = installIntent(context, apkFile) ?: return
+        try {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        READY_CHANNEL_ID,
+                        context.getString(R.string.volo_update_ready_channel),
+                        NotificationManager.IMPORTANCE_HIGH
+                    )
+                )
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                READY_NOTIFICATION_ID,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = NotificationCompat.Builder(context, READY_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_amnezia_round)
+                .setContentTitle(context.getString(R.string.volo_update_ready_title))
+                .setContentText(context.getString(R.string.volo_update_ready_text, build))
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .build()
+            NotificationManagerCompat.from(context).notify(READY_NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.w(TAG, "Install notification failed: ${e.message}")
+        }
+    }
+
+    private fun notifyInstallPermission(context: Context) {
+        try {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        READY_CHANNEL_ID,
+                        context.getString(R.string.volo_update_ready_channel),
+                        NotificationManager.IMPORTANCE_HIGH
+                    )
+                )
+            }
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                READY_NOTIFICATION_ID,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = NotificationCompat.Builder(context, READY_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_amnezia_round)
+                .setContentTitle(context.getString(R.string.volo_update_ready_title))
+                .setContentText(context.getString(R.string.volo_toast_allow_install))
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .build()
+            NotificationManagerCompat.from(context).notify(READY_NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.w(TAG, "Permission notification failed: ${e.message}")
+        }
+    }
+
+    fun cancelInstallNotification(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(READY_NOTIFICATION_ID)
+        } catch (_: Exception) {
         }
     }
 
@@ -139,34 +288,37 @@ object VoloUpdater {
         mainHandler.post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
     }
 
-    private fun notifyProgress(context: Context, percent: Int) {
-        try {
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                manager.createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        context.getString(R.string.volo_update_channel),
-                        NotificationManager.IMPORTANCE_LOW
-                    )
+    fun progressNotification(context: Context, percent: Int): android.app.Notification {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.volo_update_channel),
+                    NotificationManager.IMPORTANCE_LOW
                 )
-            }
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_amnezia_round)
-                .setContentTitle(context.getString(R.string.volo_update_downloading))
-                .setProgress(100, percent.coerceIn(0, 100), percent <= 0)
-                .setOnlyAlertOnce(true)
-                .setOngoing(true)
-                .build()
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            )
+        }
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_amnezia_round)
+            .setContentTitle(context.getString(R.string.volo_update_downloading))
+            .setProgress(100, percent.coerceIn(0, 100), percent <= 0)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun notifyProgress(context: Context, notificationId: Int, percent: Int) {
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, progressNotification(context, percent))
         } catch (e: Exception) {
             Log.w(TAG, "Progress notification failed: ${e.message}")
         }
     }
 
-    private fun cancelProgress(context: Context) {
+    private fun cancelProgress(context: Context, notificationId: Int) {
         try {
-            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            NotificationManagerCompat.from(context).cancel(notificationId)
         } catch (_: Exception) {
         }
     }
