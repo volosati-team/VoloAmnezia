@@ -365,7 +365,11 @@ void SecureAppSettingsRepository::setAutoConnect(bool enabled)
 
 bool SecureAppSettingsRepository::isStartMinimized() const
 {
+#ifdef Q_OS_WIN
+    return value("Conf/startMinimized", true).toBool();
+#else
     return value("Conf/startMinimized", false).toBool();
+#endif
 }
 
 void SecureAppSettingsRepository::setStartMinimized(bool enabled)

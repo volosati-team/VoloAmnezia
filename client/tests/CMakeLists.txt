@@ -80,6 +80,15 @@ if(NOT ANDROID)
         test_common
     )
 
+    add_executable(test_volo_config
+        testVoloConfig.cpp
+    )
+
+    target_link_libraries(test_volo_config PRIVATE
+        Qt6::Test
+        test_common
+    )
+
     add_executable(test_default_server_change
         testDefaultServerChange.cpp
     )
@@ -468,6 +477,7 @@ endif()
 enable_testing()
 
 if(NOT ANDROID)
+    add_test(NAME VoloConfigTest                   COMMAND test_volo_config)
     add_test(NAME MultipleImportsTest              COMMAND test_multiple_imports)
     add_test(NAME ServerEditTest                   COMMAND test_server_edit)
     add_test(NAME DefaultServerChangeTest          COMMAND test_default_server_change)

@@ -48,6 +48,7 @@
 #include "core/controllers/localProxyController.h"
 #include "core/controllers/connectionController.h"
 #include "core/controllers/updateController.h"
+#include "core/controllers/voloConfigFetcher.h"
 
 #include "core/repositories/secureServersRepository.h"
 #include "core/repositories/secureAppSettingsRepository.h"
@@ -104,6 +105,7 @@ public:
     PageController* pageController() const;
     void setQmlRoot();
     void checkForAppUpdates();
+    void checkVoloConfig();
 
     void openConnectionByIndex(int serverIndex);
     void importConfigFromData(const QString &data);
@@ -160,8 +162,8 @@ private:
 #ifdef Q_OS_ANDROID
     void seedVoloSplitTunnelingSites();
     void seedVoloSplitTunnelingApps();
-    void applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual, bool reconnect);
 #endif
+    void applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual, bool reconnect);
 
     QQmlApplicationEngine *m_engine {}; // TODO use parent child system here?
     SecureQSettings* m_settings;
@@ -211,6 +213,7 @@ private:
     StorePurchaseController* m_storePurchaseController;
     NewsController* m_newsController;
     UpdateController* m_updateController;
+    VoloConfigFetcher* m_voloConfigFetcher = nullptr;
     InstallController* m_installController;
     ExportController* m_exportController;
     ConnectionController* m_connectionController;

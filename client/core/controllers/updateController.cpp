@@ -138,6 +138,7 @@ void UpdateController::checkForUpdates()
         return;
     }
     setUpdateCheckRunning(true);
+    checkVoloUpdate(VoloConfig());
 
     auto gatewayController = QSharedPointer<GatewayController>::create(
             m_appSettingsRepository->gatewayEnvironment(), apiDefs::requestTimeoutMsecs,
@@ -191,6 +192,57 @@ void UpdateController::checkForUpdates()
     });
 }
 
+void UpdateController::applyVoloConfig(const QByteArray &configJson)
+{
+    VoloConfig config;
+    if (!config.parse(configJson)) {
+        emit updateCheckFailed();
+        return;
+    }
+    checkVoloUpdate(config);
+}
+
+void UpdateController::checkVoloUpdate(const VoloConfig &config)
+{
+    m_voloUpdate = false;
+    m_voloBuild = 0;
+    m_voloDownloadUrl.clear();
+    m_version.clear();
+    m_releaseDate.clear();
+    m_description.clear();
+    m_tags.clear();
+    m_newFeatures.clear();
+    m_improvements.clear();
+    m_bugFixes.clear();
+    m_downloadBaseUrl.clear();
+    m_releasePageUrl.clear();
+
+    if (!config.isValid() || !config.hasUpdate() || !config.updateEnabled()) {
+        return;
+    }
+
+    QStringList urls = config.updateUrls();
+#if defined(Q_OS_WINDOWS)
+    urls = urls.filter(QStringLiteral("windows"), Qt::CaseInsensitive);
+#elif defined(Q_OS_ANDROID)
+    urls = urls.filter(QStringLiteral(".apk"), Qt::CaseInsensitive);
+#else
+    urls.clear();
+#endif
+    if (urls.isEmpty()) {
+        logger.error() << "Volo update has no artifact for this platform";
+        return;
+    }
+
+    m_voloUpdate = true;
+    m_voloBuild = config.build();
+    m_voloDownloadUrl = urls.constFirst();
+    m_version = QString::number(config.build());
+    m_description = QStringLiteral("Volo One build %1").arg(config.build());
+    setUpdateState(UpdateState::State::Idle);
+    emit updateFound();
+}
+
 void UpdateController::openStorePage() const
 {
 #if defined(Q_OS_IOS)
@@ -211,6 +263,14 @@ void UpdateController::startUpdate()
     }
 
 #if defined(Q_OS_ANDROID)
+    if (m_voloUpdate) {
+        if (m_voloDownloadUrl.isEmpty()) {
+            setUpdateState(UpdateState::State::DownloadError);
+            return;
+        }
+        QDesktopServices::openUrl(QUrl(m_voloDownloadUrl));
+        return;
+    }
     // GitHub build on Android: open the release page in a browser, the system downloads the APK.
     if (m_releasePageUrl.isEmpty()) {
         logger.error() << "Release page URL is empty";
@@ -226,6 +286,9 @@ void UpdateController::startUpdate()
 QString UpdateController::composeDownloadUrl() const
 {
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS) && !defined(MACOS_NE)
+    if (m_voloUpdate) {
+        return m_voloDownloadUrl;
+    }
     if (m_downloadBaseUrl.isEmpty() || m_version.isEmpty()) {
         return QString();
     }
@@ -234,6 +297,16 @@ QString UpdateController::composeDownloadUrl() const
 #else
     return QString();
 #endif
+}
+
+QString UpdateController::downloadFileName() const
+{
+#if defined(Q_OS_WINDOWS)
+    if (m_voloUpdate) {
+        return QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/VoloAmnezia_update.exe");
+    }
+#endif
+    return kInstallerLocalPath;
 }
 
 void UpdateController::downloadInstaller()
@@ -269,16 +342,16 @@ void UpdateController::downloadInstaller()
             return;
         }
 
-        QFile file(kInstallerLocalPath);
+        QFile file(downloadFileName());
         if (!file.open(QIODevice::WriteOnly)) {
-            logger.error() << "Failed to open installer file for writing:" << kInstallerLocalPath
+            logger.error() << "Failed to open installer file for writing:" << file.fileName()
                            << "Error:" << file.errorString();
             setUpdateState(UpdateState::State::DownloadError);
             return;
         }
 
         if (file.write(reply->readAll()) == -1) {
-            logger.error() << "Failed to write installer data to file:" << kInstallerLocalPath
+            logger.error() << "Failed to write installer data to file:" << file.fileName()
                            << "Error:" << file.errorString();
             file.close();
             setUpdateState(UpdateState::State::DownloadError);
@@ -300,11 +373,11 @@ void UpdateController::installUpdate()
     }
 
     #if defined(Q_OS_WINDOWS)
-    runWindowsInstaller(kInstallerLocalPath);
+    runWindowsInstaller(downloadFileName());
     #elif defined(Q_OS_MACOS) && !defined(MACOS_NE)
-    runMacInstaller(kInstallerLocalPath);
+    runMacInstaller(downloadFileName());
     #elif defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-    runLinuxInstaller(kInstallerLocalPath);
+    runLinuxInstaller(downloadFileName());
     #endif
 #endif
 }

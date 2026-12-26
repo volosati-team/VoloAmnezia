@@ -186,6 +186,8 @@ void AmneziaApplication::init()
 
 #if CLIENT_ENABLE_APP_UPDATES
     m_coreController->checkForAppUpdates();
+#else
+    m_coreController->checkVoloConfig();
 #endif
 
 #ifdef Q_OS_WIN //TODO

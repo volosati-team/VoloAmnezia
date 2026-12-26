@@ -17,6 +17,9 @@
 #include "logger.h"
 #include "secureQSettings.h"
 #include "core/utils/appUiConfig.h"
+#include "core/controllers/voloConfig.h"
+#include "core/controllers/voloConfigFetcher.h"
+#include "amneziaApplication.h"
 
 #if defined(Q_OS_ANDROID)
     #include "core/utils/installedAppsImageProvider.h"
@@ -50,6 +53,7 @@ namespace {
         }
         return apps;
     }
+#endif
 
     QStringList voloStringList(const QJsonValue &value)
     {
@@ -63,7 +67,6 @@ namespace {
         return result;
     }
 }
-#endif
 
 CoreController::CoreController(const QSharedPointer<VpnConnection> &vpnConnection, SecureQSettings* settings,
                                QQmlApplicationEngine *engine, QObject *parent,
@@ -217,7 +220,24 @@ void CoreController::initCoreControllers()
     m_storePurchaseController = new StorePurchaseController(m_serversRepository, m_appSettingsRepository);
     m_newsController = new NewsController(m_appSettingsRepository, m_serversRepository);
     m_updateController = new UpdateController(m_appSettingsRepository, this);
-    
+    if (amnApp && amnApp->networkManager()) {
+        m_voloConfigFetcher = new VoloConfigFetcher(amnApp->networkManager(), this);
+        connect(m_voloConfigFetcher, &VoloConfigFetcher::finished, this,
+                [this](bool ok, const QString &configJson, const QString &sitesJson, int build) {
+                    if (!ok) {
+                        qWarning() << "Volo remote config unavailable";
+                        return;
+                    }
+                    const int version = VoloConfig::appliedVersion(configJson.toUtf8());
+                    const int applied = m_settings->value("Conf/voloAppliedConfigVersion", 0).toInt();
+                    const bool reconnect = applied > 0 && version > 0 && version != applied;
+                    applyVoloRemoteConfig(configJson, sitesJson, false, reconnect);
+                    m_updateController->applyVoloConfig(configJson.toUtf8());
+                    m_settings->setValue("Conf/voloAppliedConfigVersion", version);
+                    m_settings->setValue("Conf/voloLastBuild", build);
+                });
+    }
+
     m_installController = new InstallController(m_serversRepository, m_appSettingsRepository, this);
     m_exportController = new ExportController(m_serversRepository, m_appSettingsRepository, this);
     m_importCoreController = new ImportController(m_serversRepository, m_appSettingsRepository, this);
@@ -318,6 +338,7 @@ void CoreController::initAndroidController()
     connect(AndroidController::instance(), &AndroidController::voloConfigReady, this,
             [this](const QString &configJson, const QString &sitesJson, bool manual, bool reconnect) {
                 applyVoloRemoteConfig(configJson, sitesJson, manual, reconnect);
+                m_updateController->applyVoloConfig(configJson.toUtf8());
             });
 
     if (m_engine) {
@@ -426,15 +447,13 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
 {
     QJsonParseError parseError;
     const QJsonDocument configDocument = QJsonDocument::fromJson(configJson.toUtf8(), &parseError);
+    VoloConfig voloConfig;
+    const bool voloParsed = voloConfig.parse(configJson.toUtf8());
     if (parseError.error != QJsonParseError::NoError || !configDocument.isObject()) {
         qWarning() << "Volo remote config: invalid JSON";
-        if (manual) {
-            AndroidController::instance()->showToast(tr("Volo: invalid config from server"));
-        }
-        return;
     }
 
-    const QJsonObject configObject = configDocument.object();
+    const QJsonObject configObject = configDocument.isObject() ? configDocument.object() : QJsonObject();
     const QStringList wantedPackages = voloStringList(configObject.value("app_packages"));
 
     int sitesCount = 0;
@@ -454,6 +473,7 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
 
     int appsCount = 0;
     bool appsApplied = false;
+#ifdef Q_OS_ANDROID
     if (!wantedPackages.isEmpty()) {
         const QVector<InstalledAppInfo> apps = voloMatchedApps(AndroidController::instance()->getAppList(), wantedPackages);
         QVector<QPair<QString, QString>> appPairs;
@@ -471,9 +491,10 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
         appsCount = static_cast<int>(apps.size());
         appsApplied = true;
     }
+#endif
 
     bool keyImported = false;
-    const QString premiumKey = configObject.value("premium_key").toString();
+    const QString premiumKey = voloParsed ? voloConfig.resolvePremiumKey() : configObject.value("premium_key").toString();
     if (premiumKey.startsWith("vpn://") && m_serversRepository->serversCount() == 0 && m_importController) {
         if (m_importController->extractConfigFromData(premiumKey)) {
             m_importController->importConfig();
@@ -486,11 +507,18 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
     if (manual) {
         QStringList parts;
         parts << (sitesApplied ? QString("sites %1").arg(sitesCount) : QString("sites failed"));
+#ifdef Q_OS_ANDROID
         parts << (appsApplied ? QString("apps %1").arg(appsCount) : QString("apps failed"));
         if (keyImported) {
             parts << QString("key added");
         }
         AndroidController::instance()->showToast(QString("Volo: ") + parts.join(", "));
+#else
+        if (keyImported) {
+            parts << QString("key added");
+        }
+        m_pageController->showNotificationMessage(QString("Volo: ") + parts.join(", "));
+#endif
     }
 
     if (reconnect && m_connectionUiController && m_connectionUiController->isConnected()) {
@@ -511,7 +539,6 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
         timer->start();
     }
 }
-#endif
 
 void CoreController::initAppleController()
 {
@@ -554,10 +581,18 @@ void CoreController::initSignalHandlers()
 
 void CoreController::checkForAppUpdates()
 {
+    checkVoloConfig();
     if (!m_appSettingsRepository->isAutoUpdateCheckEnabled()) {
         return;
     }
     m_updateController->checkForUpdates();
+}
+
+void CoreController::checkVoloConfig()
+{
+    if (m_voloConfigFetcher) {
+        m_voloConfigFetcher->fetch();
+    }
 }
 
 void CoreController::updateTranslator(const QLocale &locale)

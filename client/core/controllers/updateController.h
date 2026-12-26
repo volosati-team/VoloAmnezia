@@ -6,6 +6,7 @@
 #include <QStringList>
 
 #include "core/repositories/secureAppSettingsRepository.h"
+#include "voloConfig.h"
 
 namespace UpdateState
 {
@@ -44,6 +45,7 @@ public:
 
 public slots:
     void checkForUpdates();
+    void applyVoloConfig(const QByteArray &configJson);
     void startUpdate();
     void installUpdate();
 
@@ -57,11 +59,17 @@ signals:
 private:
     void setUpdateState(UpdateState::State state);
     void setUpdateCheckRunning(bool running);
+    void checkVoloUpdate(const VoloConfig &config);
     void downloadInstaller();
     QString composeDownloadUrl() const;
+    QString downloadFileName() const;
     void openStorePage() const;
 
     SecureAppSettingsRepository* m_appSettingsRepository;
+
+    bool m_voloUpdate = false;
+    int m_voloBuild = 0;
+    QString m_voloDownloadUrl;
 
     QString m_version;
     QString m_releaseDate;
