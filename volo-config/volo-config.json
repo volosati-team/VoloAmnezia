@@ -1,7 +1,7 @@
 {
-  "build": 3,
+  "build": 4,
   "apk_urls": [
-    "https://github.com/volosati-team/VoloAmnezia/releases/download/v5.1.1.10-volo3/VoloAmnezia_5.1.1.10_android9-10_armeabi-v7a.apk"
+    "https://github.com/volosati-team/VoloAmnezia/releases/download/v5.1.1.10-volo4/VoloAmnezia_5.1.1.10_android9-10_armeabi-v7a.apk"
   ],
   "premium_key_enc": "TFtxC206grIf8DawOtZz2R4mWIW1uBUY66VHd7g4dBWAnoBRoFttnGLPrXWejoe8pFyGPWBk0GmvFfiPTqed2exUul/88pn/zx9sSwl0PvCDs5a4O4yKOhCBdTfDrbRQ3JQK915S4wy9YqbYgfdaDmOh978j282mTObZhJY9+csp17R7oyBWmks318SrSV9gyoJDdL5f++iIq9VgPTtAIYE9QHPXGGkCSaRw5k/kibQdpSkw/HFeNcQT2o3+SdCPSbLN8vgKD+1K5t5h0fQzGzGy/yZN1MgMnNq9Uz90+eNFhc4tD0z7EmF3E6ZlK6uU8LhSFcDWnTYn7+SJu6gw/CPOMAracex1/RdLa7GntedGqVGHK3Myvuj82Er+cbsO5ek=",
   "app_packages": [
