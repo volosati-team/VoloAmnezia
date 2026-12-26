@@ -4,67 +4,58 @@
     android:layout_height="wrap_content"
     android:background="@drawable/volo_widget_bg"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:paddingLeft="8dp"
+    android:paddingTop="6dp"
+    android:paddingRight="8dp"
+    android:paddingBottom="6dp">
 
-    <TextView
-        android:id="@+id/volo_widget_status"
+    <ImageView
+        android:id="@+id/volo_widget_state"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/volo_widget_state_disconnected"
-        android:textColor="#FFFFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:layout_height="4dp"
+        android:layout_marginBottom="6dp"
+        android:contentDescription="@string/volo_widget_state_disconnected"
+        android:scaleType="fitXY"
+        android:src="@drawable/volo_widget_status_pill" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
-        <TextView
+        <ImageView
             android:id="@+id/volo_widget_vpn"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/volo_widget_button_bg"
-            android:gravity="center"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:text="@string/volo_widget_action_vpn"
-            android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/volo_widget_action_vpn"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_volo_power" />
 
-        <TextView
+        <ImageView
             android:id="@+id/volo_widget_refresh"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/volo_widget_button_bg"
-            android:gravity="center"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:text="@string/volo_widget_action_refresh"
-            android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/volo_widget_action_refresh"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_volo_refresh" />
 
-        <TextView
+        <ImageView
             android:id="@+id/volo_widget_update"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:background="@drawable/volo_widget_button_bg"
-            android:gravity="center"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:text="@string/volo_widget_action_update"
-            android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/volo_widget_action_update"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_volo_update" />
     </LinearLayout>
 </LinearLayout>

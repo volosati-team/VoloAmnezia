@@ -288,7 +288,18 @@ class AmneziaActivity : QtActivity() {
             val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) } ?: return@launch
             qtInitialized.await()
             QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites, false)
+            applyVoloUpdateState(config)
         }
+    }
+
+    private suspend fun applyVoloUpdateState(configJson: String) {
+        val available = try {
+            JSONObject(configJson).optInt("build", 0) > VoloRemote.APP_BUILD
+        } catch (_: Exception) {
+            false
+        }
+        VoloWidgetProvider.setUpdateAvailable(applicationContext, available)
+        VoloWidgetProvider.refreshAll(applicationContext, VpnStateStore.getVpnState())
     }
 
     private fun resolveVoloPremiumKey(configJson: String): String {
@@ -313,6 +324,7 @@ class AmneziaActivity : QtActivity() {
                 Toast.makeText(this@AmneziaActivity, R.string.volo_toast_no_connection, Toast.LENGTH_LONG).show()
             } else {
                 QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites ?: "", true)
+                applyVoloUpdateState(config)
             }
             moveTaskToBack(false)
         }

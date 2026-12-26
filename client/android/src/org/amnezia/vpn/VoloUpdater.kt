@@ -38,7 +38,7 @@ object VoloUpdater {
         }
     }
 
-    private fun update(context: Context) {
+    private suspend fun update(context: Context) {
         val configText = VoloRemote.fetchText(VoloRemote.CONFIG_PATH)
         if (configText == null) {
             toast(context, context.getString(R.string.volo_toast_no_connection))
@@ -52,6 +52,8 @@ object VoloUpdater {
             return
         }
         val latestBuild = config.optInt("build", 0)
+        VoloWidgetProvider.setUpdateAvailable(context, latestBuild > VoloRemote.APP_BUILD)
+        VoloWidgetProvider.refreshAll(context, VpnStateStore.getVpnState())
         if (latestBuild <= VoloRemote.APP_BUILD) {
             toast(context, context.getString(R.string.volo_toast_latest_version, VoloRemote.APP_BUILD))
             return

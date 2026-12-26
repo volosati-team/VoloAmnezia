@@ -20,6 +20,15 @@ const val ACTION_VOLO_UPDATE_APP = "org.amnezia.vpn.volo.action.UPDATE_APP"
 const val VOLO_EXTRA_ACTION = "VOLO_ACTION"
 const val VOLO_ACTION_REFRESH = "refresh"
 const val VOLO_ACTION_UPDATE = "update"
+private const val PREFS_NAME = "volo_widget"
+private const val PREF_UPDATE_AVAILABLE = "update_available"
+private const val COLOR_CONNECTED = 0xFF34C759.toInt()
+private const val COLOR_CONNECTING = 0xFFFFB300.toInt()
+private const val COLOR_DISCONNECTING = 0xFFFF9500.toInt()
+private const val COLOR_OFF = 0xFF8E8E93.toInt()
+private const val COLOR_NO_CONFIG = 0xFF48484A.toInt()
+private const val COLOR_IDLE_ICON = 0xFFFFFFFF.toInt()
+private const val COLOR_UPDATE = 0xFFFFB300.toInt()
 
 class VoloWidgetProvider : AppWidgetProvider() {
 
@@ -83,25 +92,44 @@ class VoloWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        fun setUpdateAvailable(context: Context, available: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_UPDATE_AVAILABLE, available)
+                .apply()
+        }
+
+        fun hasUpdate(context: Context): Boolean =
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(PREF_UPDATE_AVAILABLE, false)
+
         private fun buildViews(context: Context, state: VpnState): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.volo_widget)
+            val noConfig = state.serverName == null || state.vpnProto == null
             val statusRes = when {
-                state.serverName == null || state.vpnProto == null -> R.string.volo_widget_state_no_config
+                noConfig -> R.string.volo_widget_state_no_config
                 state.protocolState == ProtocolState.CONNECTED -> R.string.volo_widget_state_connected
                 state.protocolState == ProtocolState.CONNECTING ||
                     state.protocolState == ProtocolState.RECONNECTING -> R.string.volo_widget_state_connecting
                 state.protocolState == ProtocolState.DISCONNECTING -> R.string.volo_widget_state_disconnecting
                 else -> R.string.volo_widget_state_disconnected
             }
-            views.setTextViewText(R.id.volo_widget_status, context.getString(statusRes))
-            views.setOnClickPendingIntent(
-                R.id.volo_widget_status,
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    Intent(context, AmneziaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+            val statusColor = when {
+                noConfig -> COLOR_NO_CONFIG
+                state.protocolState == ProtocolState.CONNECTED -> COLOR_CONNECTED
+                state.protocolState == ProtocolState.CONNECTING ||
+                    state.protocolState == ProtocolState.RECONNECTING -> COLOR_CONNECTING
+                state.protocolState == ProtocolState.DISCONNECTING -> COLOR_DISCONNECTING
+                else -> COLOR_OFF
+            }
+            views.setInt(R.id.volo_widget_state, "setColorFilter", statusColor)
+            views.setContentDescription(R.id.volo_widget_state, context.getString(statusRes))
+            views.setInt(R.id.volo_widget_vpn, "setColorFilter", if (noConfig) COLOR_OFF else statusColor)
+            views.setInt(R.id.volo_widget_refresh, "setColorFilter", COLOR_IDLE_ICON)
+            views.setInt(
+                R.id.volo_widget_update,
+                "setColorFilter",
+                if (hasUpdate(context)) COLOR_UPDATE else COLOR_IDLE_ICON
             )
             views.setOnClickPendingIntent(R.id.volo_widget_vpn, broadcastIntent(context, ACTION_VOLO_TOGGLE_VPN, 1))
             views.setOnClickPendingIntent(R.id.volo_widget_refresh, broadcastIntent(context, ACTION_VOLO_REFRESH_CONFIGS, 2))
