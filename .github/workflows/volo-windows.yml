@@ -1,0 +1,108 @@
+name: 'VoloAmnezia Windows build'
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'volo-oneclick'
+    paths:
+      - 'client/**'
+      - 'service/**'
+      - 'ipc/**'
+      - 'common/**'
+      - 'recipes/**'
+      - 'conanfile.py'
+      - 'cmake/**'
+      - 'deploy/**'
+      - '.github/workflows/volo-windows.yml'
+
+env:
+  QT_MIRROR: https://mirrors.ocf.berkeley.edu/qt/
+
+jobs:
+  Build-Windows-Volo:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    env:
+      QT_VERSION: 6.10.1
+      QT_MODULES: 'qtremoteobjects qt5compat qtshadertools qthttpserver qtwebsockets'
+      PROD_AGW_PUBLIC_KEY_B64: ${{ secrets.PROD_AGW_PUBLIC_KEY_B64 }}
+      PROD_S3_ENDPOINT: ${{ secrets.PROD_S3_ENDPOINT }}
+      FALLBACK_S3_ENDPOINT: ${{ secrets.FALLBACK_S3_ENDPOINT }}
+      SANDBOX_AGW_PUBLIC_KEY_B64: ${{ secrets.SANDBOX_AGW_PUBLIC_KEY_B64 }}
+      SANDBOX_AGW_ENDPOINT: ${{ secrets.SANDBOX_AGW_ENDPOINT }}
+      SANDBOX_S3_ENDPOINT: ${{ secrets.SANDBOX_S3_ENDPOINT }}
+      FREE_V2_ENDPOINT: ${{ secrets.FREE_V2_ENDPOINT }}
+      PREM_V1_ENDPOINT: ${{ secrets.PREM_V1_ENDPOINT }}
+
+    steps:
+    - name: 'Get sources'
+      uses: actions/checkout@v4
+      with:
+        submodules: 'true'
+
+    - name: 'Install Qt'
+      uses: jurplel/install-qt-action@v4.3.1
+      with:
+        version: ${{ env.QT_VERSION }}
+        host: 'windows'
+        target: 'desktop'
+        arch: 'win64_msvc2022_64'
+        modules: ${{ env.QT_MODULES }}
+        dir: ${{ runner.temp }}
+        setup-python: 'true'
+        set-env: 'true'
+        aqtversion: '==3.3.0'
+        py7zrversion: '==0.22.*'
+        extra: '--base ${{ env.QT_MIRROR }}'
+
+    - name: 'Setup msvc'
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: 'x64'
+
+    - name: 'Setup python'
+      uses: actions/setup-python@v6
+      with:
+        python-version: 3.14
+
+    - name: 'Install conan'
+      run: pip install "conan==2.28.0"
+
+    - name: 'Build project'
+      shell: cmd
+      env:
+        QT_INSTALL_DIR: ${{ runner.temp }}
+        AMNEZIA_BUILD_TESTS: ON
+      run: |
+        deploy\build.bat
+
+    - name: 'Run unit tests'
+      shell: cmd
+      run: |
+        ctest --test-dir deploy\build\client\tests --output-on-failure -C Release
+
+    - name: 'Package runnable artifact'
+      shell: cmd
+      env:
+        QT_INSTALL_DIR: ${{ runner.temp }}
+      run: |
+        set "STAGE=deploy\artifacts\VoloAmnezia-windows-x64"
+        mkdir "%STAGE%"
+        xcopy /E /I /Y deploy\build\client\Release "%STAGE%"
+        if exist deploy\build\service\server\Release\AmneziaVPN-service.exe copy /Y deploy\build\service\server\Release\AmneziaVPN-service.exe "%STAGE%\"
+        for /d %%D in ("%QT_INSTALL_DIR%\Qt\6.10.1\msvc2022_64") do set "QT_BIN=%%~D\bin"
+        "%QT_BIN%\windeployqt.exe" --release --qmldir client\ui\qml --no-translations "%STAGE%\AmneziaVPN.exe"
+        powershell -NoProfile -Command "Get-FileHash deploy\artifacts\VoloAmnezia-windows-x64\AmneziaVPN.exe -Algorithm SHA256 | Select-Object -ExpandProperty Hash" > deploy\artifacts\AmneziaVPN.exe.sha256
+        powershell -NoProfile -Command "Compress-Archive -Path deploy\artifacts\VoloAmnezia-windows-x64 -DestinationPath deploy\artifacts\VoloAmnezia-windows-x64.zip"
+
+    - name: 'Upload Windows artifact'
+      uses: actions/upload-artifact@v7
+      with:
+        name: VoloAmnezia-windows-x64
+        path: |
+          deploy/artifacts/VoloAmnezia-windows-x64.zip
+          deploy/artifacts/AmneziaVPN.exe.sha256
+        archive: false
+        retention-days: 7
