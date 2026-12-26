@@ -29,6 +29,40 @@
     #include "core/utils/swiftBridge.h"
 #endif
 
+#ifdef Q_OS_ANDROID
+namespace {
+    QVector<InstalledAppInfo> voloMatchedApps(const QJsonArray &installedApps, const QStringList &wantedPackages)
+    {
+        QVector<InstalledAppInfo> apps;
+        for (const QJsonValue &value : installedApps) {
+            const QJsonObject appObject = value.toObject();
+            const QString packageName = appObject.value("package").toString();
+            if (!wantedPackages.contains(packageName)) {
+                continue;
+            }
+            QString appName = appObject.value("name").toString();
+            if (appName.isEmpty()) {
+                appName = packageName;
+            }
+            apps.append({ appName, packageName, QString() });
+        }
+        return apps;
+    }
+
+    QStringList voloStringList(const QJsonValue &value)
+    {
+        QStringList result;
+        for (const QJsonValue &item : value.toArray()) {
+            const QString text = item.toString();
+            if (!text.isEmpty()) {
+                result.append(text);
+            }
+        }
+        return result;
+    }
+}
+#endif
+
 CoreController::CoreController(const QSharedPointer<VpnConnection> &vpnConnection, SecureQSettings* settings,
                                QQmlApplicationEngine *engine, QObject *parent,
                                bool skipPlatformControllerInit)
@@ -279,6 +313,11 @@ void CoreController::initAndroidController()
         qFatal("Android controller initialization failed");
     }
 
+    connect(AndroidController::instance(), &AndroidController::voloConfigReady, this,
+            [this](const QString &configJson, const QString &sitesJson, bool manual) {
+                applyVoloRemoteConfig(configJson, sitesJson, manual);
+            });
+
     if (m_engine) {
         m_engine->addImageProvider(QLatin1String("installedAppImage"), new InstalledAppsImageProvider);
     }
@@ -371,19 +410,7 @@ void CoreController::seedVoloSplitTunnelingApps()
         "ru.yota.android"
     };
 
-    QVector<InstalledAppInfo> apps;
-    for (const QJsonValue &value : installedApps) {
-        const QJsonObject appObject = value.toObject();
-        const QString packageName = appObject.value("package").toString();
-        if (!wantedPackages.contains(packageName)) {
-            continue;
-        }
-        QString appName = appObject.value("name").toString();
-        if (appName.isEmpty()) {
-            appName = packageName;
-        }
-        apps.append({ appName, packageName, QString() });
-    }
+    const QVector<InstalledAppInfo> apps = voloMatchedApps(installedApps, wantedPackages);
 
     m_appSettingsRepository->setAppsRouteMode(AppsRouteMode::VpnAllExceptApps);
     m_appSettingsRepository->setVpnApps(AppsRouteMode::VpnAllExceptApps, apps);
@@ -391,6 +418,71 @@ void CoreController::seedVoloSplitTunnelingApps()
     m_appSplitTunnelingController->setRouteMode(AppsRouteMode::VpnAllExceptApps);
     m_appSplitTunnelingUiController->updateModel();
     m_settings->setValue("Conf/voloSeedAppsVersion", 2);
+}
+
+void CoreController::applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual)
+{
+    QJsonParseError parseError;
+    const QJsonDocument configDocument = QJsonDocument::fromJson(configJson.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !configDocument.isObject()) {
+        qWarning() << "Volo remote config: invalid JSON";
+        if (manual) {
+            AndroidController::instance()->showToast(tr("Volo: invalid config from server"));
+        }
+        return;
+    }
+
+    const QJsonObject configObject = configDocument.object();
+    const QStringList wantedPackages = voloStringList(configObject.value("app_packages"));
+
+    int sitesCount = 0;
+    bool sitesApplied = false;
+    if (!sitesJson.isEmpty()) {
+        QString errorMessage;
+        m_ipSplitTunnelingUiController->setRouteMode(static_cast<int>(RouteMode::VpnAllExceptSites));
+        if (m_ipSplitTunnelingController->importSitesFromJson(sitesJson.toUtf8(), true, errorMessage)) {
+            m_ipSplitTunnelingUiController->toggleSplitTunneling(true);
+            m_ipSplitTunnelingUiController->updateModel();
+            sitesCount = static_cast<int>(m_ipSplitTunnelingController->getCurrentSites().size());
+            sitesApplied = true;
+        } else {
+            qWarning() << "Volo sites import failed:" << errorMessage;
+        }
+    }
+
+    int appsCount = 0;
+    bool appsApplied = false;
+    if (!wantedPackages.isEmpty()) {
+        const QVector<InstalledAppInfo> apps = voloMatchedApps(AndroidController::instance()->getAppList(), wantedPackages);
+        QVector<QPair<QString, QString>> appPairs;
+        appPairs.reserve(apps.size());
+        for (const InstalledAppInfo &app : apps) {
+            appPairs.append(QPair<QString, QString>(app.appName, app.packageName));
+        }
+        m_appSplitTunnelingUiController->setRouteMode(static_cast<int>(AppsRouteMode::VpnAllExceptApps));
+        m_appSplitTunnelingController->clearAppsList();
+        if (!appPairs.isEmpty()) {
+            m_appSplitTunnelingUiController->addApps(appPairs);
+        }
+        m_appSplitTunnelingUiController->toggleSplitTunneling(!apps.isEmpty());
+        m_appSplitTunnelingUiController->updateModel();
+        appsCount = static_cast<int>(apps.size());
+        appsApplied = true;
+    }
+
+    if (manual) {
+        QString message;
+        if (sitesApplied && appsApplied) {
+            message = tr("Volo: updated %1 sites, %2 apps").arg(sitesCount).arg(appsCount);
+        } else if (sitesApplied) {
+            message = tr("Volo: updated %1 sites, apps not updated").arg(sitesCount);
+        } else if (appsApplied) {
+            message = tr("Volo: updated %1 apps, sites not updated").arg(appsCount);
+        } else {
+            message = tr("Volo: update failed");
+        }
+        AndroidController::instance()->showToast(message);
+    }
 }
 #endif
 

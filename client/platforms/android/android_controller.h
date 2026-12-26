@@ -50,6 +50,7 @@ public:
     void setScreenshotsEnabled(bool enabled);
     void setNavigationBarColor(unsigned int color);
     void minimizeApp();
+    void showToast(const QString &text);
     QJsonArray getAppList();
     QPixmap getAppIcon(const QString &package, QSize *size, const QSize &requestedSize);
     bool isNotificationPermissionGranted();
@@ -82,6 +83,7 @@ signals:
     void fileOpened(QString uri);
     void fileSaved(bool success, bool cancelled);
     void configImported(QString config);
+    void voloConfigReady(QString configJson, QString sitesJson, bool manual);
     void importConfigFromOutside(QString config);
     void initConnectionState(Vpn::ConnectionState state);
     void authenticationResult(bool result);
@@ -116,6 +118,7 @@ private:
     static void onVpnStateChanged(JNIEnv *env, jobject thiz, jint stateCode);
     static void onStatisticsUpdate(JNIEnv *env, jobject thiz, jlong rxBytes, jlong txBytes);
     static void onConfigImported(JNIEnv *env, jobject thiz, jstring data);
+    static void onVoloConfig(JNIEnv *env, jobject thiz, jstring configJson, jstring sitesJson, jboolean manual);
     static void onFileOpened(JNIEnv *env, jobject thiz, jstring uri);
     static void onFileSaved(JNIEnv *env, jobject thiz, jboolean success, jboolean cancelled);
     static void onAuthResult(JNIEnv *env, jobject thiz, jboolean result);

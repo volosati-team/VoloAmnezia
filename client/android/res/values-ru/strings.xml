@@ -25,4 +25,20 @@
     <string name="openNotificationSettings">Открыть настройки уведомлений</string>
 
     <string name="tvNoFileBrowser">Пожалуйста, установите приложение для просмотра файлов</string>
+
+    <string name="volo_widget_label">VoloAmnezia VPN</string>
+    <string name="volo_widget_state_no_config">VPN: нет профиля</string>
+    <string name="volo_widget_state_disconnected">VPN: выкл</string>
+    <string name="volo_widget_state_connected">VPN: вкл</string>
+    <string name="volo_widget_state_connecting">VPN: подключение…</string>
+    <string name="volo_widget_state_disconnecting">VPN: отключение…</string>
+    <string name="volo_widget_action_vpn">VPN</string>
+    <string name="volo_widget_action_refresh">Конфиги</string>
+    <string name="volo_widget_action_update">Версия</string>
+    <string name="volo_toast_no_connection">Нет связи с сервером конфигов</string>
+    <string name="volo_toast_update_failed">Не удалось обновить приложение</string>
+    <string name="volo_toast_latest_version">Установлена последняя версия (сборка %1$d)</string>
+    <string name="volo_toast_allow_install">Разрешите установку приложений для VoloAmnezia и нажмите ещё раз</string>
+    <string name="volo_update_channel">Обновление VoloAmnezia</string>
+    <string name="volo_update_downloading">Скачиваю обновление VoloAmnezia…</string>
 </resources>

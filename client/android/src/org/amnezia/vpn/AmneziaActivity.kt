@@ -58,6 +58,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.amnezia.vpn.protocol.getStatistics
 import org.amnezia.vpn.protocol.getStatus
 import org.amnezia.vpn.qt.QtAndroidController
@@ -79,7 +80,7 @@ private const val CHECK_NOTIFICATION_PERMISSION_ACTION_CODE = 4
 private const val PREFS_NOTIFICATION_PERMISSION_ASKED = "NOTIFICATION_PERMISSION_ASKED"
 private const val OPEN_FILE_AFTER_RESUME_DELAY_MS = 400L
 private const val KEY_PENDING_OPEN_FILE_URI = "pending_open_file_uri"
-private const val FILE_PROVIDER_AUTHORITY = "org.amnezia.vpn.qtprovider"
+const val FILE_PROVIDER_AUTHORITY = "org.amnezia.vpn.qtprovider"
 
 class AmneziaActivity : QtActivity() {
 
@@ -208,7 +209,11 @@ class AmneziaActivity : QtActivity() {
         pendingOpenFileUri = savedInstanceState?.getString(KEY_PENDING_OPEN_FILE_URI)
         openFileDeliveryScheduled = false
         registerBroadcastReceivers()
+        val voloAction = intent?.getStringExtra(VOLO_EXTRA_ACTION)
         intent?.let(::processIntent)
+        if (voloAction != VOLO_ACTION_REFRESH) {
+            startVoloAutoSync()
+        }
         runBlocking { vpnProto = proto.await() }
         billingRepository = BillingPaymentRepository(applicationContext)
     }
@@ -263,6 +268,47 @@ class AmneziaActivity : QtActivity() {
                     }
                 }
             }
+            when (intent.getStringExtra(VOLO_EXTRA_ACTION)) {
+                VOLO_ACTION_REFRESH -> {
+                    intent.removeExtra(VOLO_EXTRA_ACTION)
+                    refreshVoloConfigManual()
+                }
+
+                VOLO_ACTION_UPDATE -> {
+                    intent.removeExtra(VOLO_EXTRA_ACTION)
+                    VoloUpdater.start(this)
+                }
+            }
+        }
+    }
+
+    private fun startVoloAutoSync() {
+        mainScope.launch {
+            val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) } ?: return@launch
+            val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) } ?: return@launch
+            qtInitialized.await()
+            QtAndroidController.onVoloConfig(config, sites, false)
+        }
+    }
+
+    private fun refreshVoloConfigManual() {
+        mainScope.launch {
+            val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) }
+            val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) }
+            qtInitialized.await()
+            if (config == null) {
+                Toast.makeText(this@AmneziaActivity, R.string.volo_toast_no_connection, Toast.LENGTH_LONG).show()
+            } else {
+                QtAndroidController.onVoloConfig(config, sites ?: "", true)
+            }
+            moveTaskToBack(false)
+        }
+    }
+
+    @Suppress("unused")
+    fun showToast(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
         }
     }
 

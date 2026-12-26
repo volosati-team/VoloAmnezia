@@ -61,12 +61,18 @@ object VpnStateStore {
     suspend fun getVpnState(): VpnState = dataFlow().firstOrNull() ?: VpnState.defaultState
 
     suspend fun store(f: (vpnState: VpnState) -> VpnState) {
-        try {
+        val updated = try {
             dataStore.updateData(f)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to store VpnState: $e")
             Log.w(TAG, "Remove DataStore file")
             app.dataStoreFile(STORE_FILE_NAME).delete()
+            return
+        }
+        try {
+            VoloWidgetProvider.refreshAll(app, updated)
+        } catch (e: Exception) {
+            Log.w(TAG, "Widget update failed: $e")
         }
     }
 }

@@ -160,6 +160,7 @@ private:
 #ifdef Q_OS_ANDROID
     void seedVoloSplitTunnelingSites();
     void seedVoloSplitTunnelingApps();
+    void applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual);
 #endif
 
     QQmlApplicationEngine *m_engine {}; // TODO use parent child system here?

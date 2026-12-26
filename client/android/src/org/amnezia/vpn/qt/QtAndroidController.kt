@@ -25,6 +25,7 @@ object QtAndroidController {
     external fun onFileSaved(success: Boolean, cancelled: Boolean)
 
     external fun onConfigImported(data: String)
+    external fun onVoloConfig(configJson: String, sitesJson: String, manual: Boolean)
 
     external fun onAuthResult(result: Boolean)
 

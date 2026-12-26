@@ -99,6 +99,7 @@ bool AndroidController::initialize()
         {"onFileOpened", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onFileOpened)},
         {"onFileSaved", "(ZZ)V", reinterpret_cast<void *>(onFileSaved)},
         {"onConfigImported", "(Ljava/lang/String;)V", reinterpret_cast<void *>(onConfigImported)},
+        {"onVoloConfig", "(Ljava/lang/String;Ljava/lang/String;Z)V", reinterpret_cast<void *>(onVoloConfig)},
         {"onAuthResult", "(Z)V", reinterpret_cast<void *>(onAuthResult)},
         {"decodeQrCode", "(Ljava/lang/String;)Z", reinterpret_cast<bool *>(decodeQrCode)},
         {"onImeInsetsChanged", "(I)V", reinterpret_cast<void *>(onImeInsetsChanged)},
@@ -285,6 +286,12 @@ void AndroidController::setNavigationBarColor(unsigned int color)
 void AndroidController::minimizeApp()
 {
     callActivityMethod("minimizeApp", "()V");
+}
+
+void AndroidController::showToast(const QString &text)
+{
+    callActivityMethod("showToast", "(Ljava/lang/String;)V",
+                       QJniObject::fromString(text).object<jstring>());
 }
 
 QJsonArray AndroidController::getAppList()
@@ -650,6 +657,17 @@ void AndroidController::onConfigImported(JNIEnv *env, jobject thiz, jstring data
     Q_UNUSED(thiz);
 
     emit AndroidController::instance()->configImported(AndroidUtils::convertJString(env, data));
+}
+
+// static
+void AndroidController::onVoloConfig(JNIEnv *env, jobject thiz, jstring configJson, jstring sitesJson, jboolean manual)
+{
+    Q_UNUSED(thiz);
+
+    emit AndroidController::instance()->voloConfigReady(
+        AndroidUtils::convertJString(env, configJson),
+        AndroidUtils::convertJString(env, sitesJson),
+        manual != JNI_FALSE);
 }
 
 // static

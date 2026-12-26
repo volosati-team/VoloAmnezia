@@ -25,4 +25,20 @@
     <string name="openNotificationSettings">Open notification settings</string>
 
     <string name="tvNoFileBrowser">Please install a file management utility to browse files</string>
+
+    <string name="volo_widget_label">VoloAmnezia VPN</string>
+    <string name="volo_widget_state_no_config">VPN: no profile</string>
+    <string name="volo_widget_state_disconnected">VPN: off</string>
+    <string name="volo_widget_state_connected">VPN: on</string>
+    <string name="volo_widget_state_connecting">VPN: connecting…</string>
+    <string name="volo_widget_state_disconnecting">VPN: disconnecting…</string>
+    <string name="volo_widget_action_vpn">VPN</string>
+    <string name="volo_widget_action_refresh">Configs</string>
+    <string name="volo_widget_action_update">Version</string>
+    <string name="volo_toast_no_connection">No connection to config server</string>
+    <string name="volo_toast_update_failed">Failed to update app</string>
+    <string name="volo_toast_latest_version">Latest version is installed (build %1$d)</string>
+    <string name="volo_toast_allow_install">Allow app installation for VoloAmnezia, then tap again</string>
+    <string name="volo_update_channel">VoloAmnezia update</string>
+    <string name="volo_update_downloading">Downloading VoloAmnezia update…</string>
 </resources>

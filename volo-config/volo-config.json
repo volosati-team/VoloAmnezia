@@ -1,0 +1,37 @@
+{
+  "build": 2,
+  "apk_urls": [
+    "https://github.com/volosati-team/VoloAmnezia/releases/download/v5.1.1.10-volo2/VoloAmnezia_5.1.1.10_android9-10_armeabi-v7a.apk"
+  ],
+  "app_packages": [
+    "ru.rostel",
+    "ru.vk.store",
+    "com.vk.im",
+    "ru.mts.mymts",
+    "ru.megafon.mlk",
+    "ru.beeline.services",
+    "ru.sberbankmobile",
+    "com.idamob.tinkoff.android",
+    "ru.vtb24.mobilebanking.android",
+    "ru.alfabank.mobile.android",
+    "ru.gazprombank.android.mobilebank.app",
+    "ru.pochtabank.android",
+    "ru.ozon.fintech.bank",
+    "com.wildberries.ru",
+    "ru.ozon.app.android",
+    "com.avito.android",
+    "ru.yandex.searchplugin",
+    "ru.yandex.taxi",
+    "ru.yandex.market",
+    "com.yandex.browser",
+    "ru.yandex.music",
+    "ru.yandex.disk",
+    "ru.yandex.edadeal",
+    "com.vkontakte.android",
+    "com.vk.messenger",
+    "ru.mail.mailapp",
+    "ru.megafon.android",
+    "com.tele2.mytele2",
+    "ru.yota.android"
+  ]
+}
