@@ -323,15 +323,14 @@ void CoreController::seedVoloSplitTunnelingSites()
 
 void CoreController::seedVoloSplitTunnelingApps()
 {
-    if (m_settings->value("Conf/voloSeedAppsVersion", 0).toInt() >= 1) {
+    if (m_settings->value("Conf/voloSeedAppsVersion", 0).toInt() >= 2) {
         return;
     }
 
-    const bool hasUserApps = m_appSettingsRepository->appsRouteMode() != AppsRouteMode::VpnAllApps
-            || !m_appSettingsRepository->vpnApps(AppsRouteMode::VpnAllExceptApps).isEmpty()
+    const bool hasUserApps = !m_appSettingsRepository->vpnApps(AppsRouteMode::VpnAllExceptApps).isEmpty()
             || !m_appSettingsRepository->vpnApps(AppsRouteMode::VpnOnlyForwardApps).isEmpty();
     if (hasUserApps) {
-        m_settings->setValue("Conf/voloSeedAppsVersion", 1);
+        m_settings->setValue("Conf/voloSeedAppsVersion", 2);
         return;
     }
 
@@ -391,7 +390,7 @@ void CoreController::seedVoloSplitTunnelingApps()
     m_appSettingsRepository->setAppsSplitTunnelingEnabled(!apps.isEmpty());
     m_appSplitTunnelingController->setRouteMode(AppsRouteMode::VpnAllExceptApps);
     m_appSplitTunnelingUiController->updateModel();
-    m_settings->setValue("Conf/voloSeedAppsVersion", 1);
+    m_settings->setValue("Conf/voloSeedAppsVersion", 2);
 }
 #endif
 
