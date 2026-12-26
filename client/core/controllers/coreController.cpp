@@ -472,10 +472,9 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
 
     bool keyImported = false;
     const QString premiumKey = configObject.value("premium_key").toString();
-    if (premiumKey.startsWith("vpn://") && m_serversRepository->serversCount() == 0) {
-        const ImportController::ImportResult importResult = m_importController->extractConfigFromData(premiumKey);
-        if (importResult.errorCode == ErrorCode::NoError && !importResult.config.isEmpty()) {
-            m_importController->importConfig(importResult.config);
+    if (premiumKey.startsWith("vpn://") && m_serversRepository->serversCount() == 0 && m_importController) {
+        if (m_importController->extractConfigFromData(premiumKey)) {
+            m_importController->importConfig();
             keyImported = true;
         } else {
             qWarning() << "Volo premium key import failed";
