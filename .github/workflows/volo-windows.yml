@@ -22,7 +22,7 @@ env:
 jobs:
   Build-Windows-Volo:
     runs-on: windows-latest
-    timeout-minutes: 360
+    timeout-minutes: 60
 
     env:
       QT_VERSION: 6.10.1
@@ -109,18 +109,30 @@ jobs:
         retention-days: 7
 
     - name: 'Run unit tests'
-      shell: cmd
+      shell: powershell
       env:
         QT_QPA_PLATFORM: offscreen
+        QT_FORCE_STDERR_LOGGING: 1
         CTEST_OUTPUT_ON_FAILURE: 1
       run: |
-        ctest --test-dir deploy\build\client\tests --output-on-failure -C Release
-        if errorlevel 1 (
-          deploy\build\client\Release\test_volo_config.exe
-          echo test_volo_config exit code %ERRORLEVEL%
-          deploy\build\client\Release\test_xray_generator_matrix.exe
-          echo test_xray_generator_matrix exit code %ERRORLEVEL%
-          deploy\build\client\Release\test_xray_config_model.exe
-          echo test_xray_config_model exit code %ERRORLEVEL%
-          exit /b 1
-        )
+        $testDir = (Resolve-Path 'deploy\build\client\Release').Path
+        $stdoutPath = Join-Path $env:RUNNER_TEMP 'volo-config-test.stdout.log'
+        $stderrPath = Join-Path $env:RUNNER_TEMP 'volo-config-test.stderr.log'
+        $process = Start-Process -FilePath (Join-Path $testDir 'test_volo_config.exe') -WorkingDirectory $testDir -ArgumentList '-o', '-,txt' -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -NoNewWindow -PassThru
+        $finished = $process.WaitForExit(90000)
+        if (-not $finished) {
+          $process.Kill()
+        }
+        $process.WaitForExit()
+        Get-Content $stdoutPath -ErrorAction SilentlyContinue
+        Get-Content $stderrPath -ErrorAction SilentlyContinue
+        if (-not $finished) {
+          Write-Error 'VoloConfigTest exceeded 90 seconds'
+          exit 1
+        }
+        Write-Output "VoloConfigTest exit code $($process.ExitCode)"
+        if ($process.ExitCode -ne 0) {
+          exit $process.ExitCode
+        }
+        ctest --test-dir deploy\build\client\tests --output-on-failure --timeout 90 -C Release -E '^VoloConfigTest$'
+        exit $LASTEXITCODE
