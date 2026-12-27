@@ -115,24 +115,46 @@ jobs:
         QT_FORCE_STDERR_LOGGING: 1
         CTEST_OUTPUT_ON_FAILURE: 1
       run: |
-        $testDir = (Resolve-Path 'deploy\build\client\Release').Path
-        $stdoutPath = Join-Path $env:RUNNER_TEMP 'volo-config-test.stdout.log'
-        $stderrPath = Join-Path $env:RUNNER_TEMP 'volo-config-test.stderr.log'
-        $process = Start-Process -FilePath (Join-Path $testDir 'test_volo_config.exe') -WorkingDirectory $testDir -ArgumentList '-o', '-,txt' -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -NoNewWindow -PassThru
-        $finished = $process.WaitForExit(90000)
-        if (-not $finished) {
-          $process.Kill()
-        }
-        $process.WaitForExit()
-        Get-Content $stdoutPath -ErrorAction SilentlyContinue
-        Get-Content $stderrPath -ErrorAction SilentlyContinue
-        if (-not $finished) {
-          Write-Error 'VoloConfigTest exceeded 90 seconds'
+        @'
+        import os
+        import subprocess
+        import sys
+
+        test_dir = os.path.abspath(r"deploy\build\client\Release")
+        process = subprocess.Popen(
+            [os.path.join(test_dir, "test_volo_config.exe"), "-o", "-,txt"],
+            cwd=test_dir,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        try:
+            output, _ = process.communicate(timeout=90)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            output, _ = process.communicate()
+            print(output, end="")
+            print("VoloConfigTest exceeded 90 seconds")
+            sys.exit(1)
+
+        print(output, end="")
+        print(f"VoloConfigTest exit code {process.returncode}")
+        if process.returncode != 0:
+            sys.exit(process.returncode)
+
+        sys.stdout.flush()
+        result = subprocess.run([
+            "ctest",
+            "--test-dir", r"deploy\build\client\tests",
+            "--output-on-failure",
+            "--timeout", "90",
+            "-C", "Release",
+            "-E", "^VoloConfigTest$",
+        ])
+        sys.exit(result.returncode)
+        '@ | python -
+        if ($LASTEXITCODE -ne 0) {
           exit 1
         }
-        Write-Output "VoloConfigTest exit code $($process.ExitCode)"
-        if ($process.ExitCode -ne 0) {
-          exit $process.ExitCode
-        }
-        ctest --test-dir deploy\build\client\tests --output-on-failure --timeout 90 -C Release -E '^VoloConfigTest$'
-        exit $LASTEXITCODE
