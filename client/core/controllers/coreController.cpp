@@ -34,8 +34,8 @@
     #include "core/utils/swiftBridge.h"
 #endif
 
-#ifdef Q_OS_ANDROID
 namespace {
+#ifdef Q_OS_ANDROID
     QVector<InstalledAppInfo> voloMatchedApps(const QJsonArray &installedApps, const QStringList &wantedPackages)
     {
         QVector<InstalledAppInfo> apps;
@@ -53,6 +53,8 @@ namespace {
         }
         return apps;
     }
+#endif
+
     QStringList voloStringList(const QJsonValue &value)
     {
         QStringList result;
