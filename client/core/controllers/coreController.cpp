@@ -349,6 +349,7 @@ void CoreController::initAndroidController()
 #endif
 }
 
+#ifdef Q_OS_ANDROID
 void CoreController::seedVoloSplitTunnelingSites()
 {
     if (m_settings->value("Conf/voloSeedSitesVersion", 0).toInt() >= 1) {
