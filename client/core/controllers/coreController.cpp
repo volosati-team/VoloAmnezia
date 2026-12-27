@@ -439,6 +439,7 @@ void CoreController::seedVoloSplitTunnelingApps()
     m_appSplitTunnelingUiController->updateModel();
     m_settings->setValue("Conf/voloSeedAppsVersion", 2);
 }
+#endif
 
 void CoreController::applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual, bool reconnect)
 {
