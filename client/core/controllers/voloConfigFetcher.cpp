@@ -52,7 +52,7 @@ void VoloConfigFetcher::fetch()
 
     for (const auto &entry : requests) {
         for (const QString &url : entry.first) {
-            QNetworkRequest request(QUrl(url));
+            QNetworkRequest request{QUrl(url)};
             request.setTransferTimeout(15000);
             request.setRawHeader("User-Agent", "VoloAmnezia");
             if (url.contains(QStringLiteral("api.github.com"))) {

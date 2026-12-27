@@ -301,12 +301,16 @@ QString UpdateController::composeDownloadUrl() const
 
 QString UpdateController::downloadFileName() const
 {
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS) && !defined(MACOS_NE)
 #if defined(Q_OS_WINDOWS)
     if (m_voloUpdate) {
         return QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/VoloAmnezia_update.exe");
     }
 #endif
     return kInstallerLocalPath;
+#else
+    return QString();
+#endif
 }
 
 void UpdateController::downloadInstaller()
