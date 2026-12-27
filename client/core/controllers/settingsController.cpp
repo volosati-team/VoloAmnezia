@@ -6,6 +6,7 @@
 #include <QOperatingSystemVersion>
 
 #include "version.h"
+#include "core/controllers/voloConfig.h"
 #include "ui/utils/qAutoStart.h"
 #include "logger.h"
 #include "core/controllers/logsController.h"
@@ -37,7 +38,9 @@ SettingsController::SettingsController(SecureServersRepository* serversRepositor
       m_serversRepository(serversRepository),
       m_appSettingsRepository(appSettingsRepository)
 {
-    m_appVersion = QString("%1 (%2, %3)").arg(QString(APP_VERSION), __DATE__, GIT_COMMIT_HASH);
+    m_appVersion = QString("Volo One build %1 · %2 %3 · %4")
+            .arg(VoloConfig::currentBuild)
+            .arg(QString::fromLatin1(__DATE__), QString::fromLatin1(__TIME__), QString::fromLatin1(GIT_COMMIT_HASH));
     m_isDevModeEnabled = m_appSettingsRepository->isDevGatewayEnv();
 }
 

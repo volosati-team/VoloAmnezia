@@ -1,6 +1,7 @@
 #include "updateController.h"
 
 #include <QDesktopServices>
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -237,8 +238,9 @@ void UpdateController::checkVoloUpdate(const VoloConfig &config)
     m_voloUpdate = true;
     m_voloBuild = config.build();
     m_voloDownloadUrl = urls.constFirst();
-    m_version = QString::number(config.build());
-    m_description = QStringLiteral("Volo One build %1").arg(config.build());
+    m_version = QStringLiteral("Volo One build %1").arg(config.build());
+    m_releaseDate = QDateTime::currentDateTime().toString(Qt::ISODate);
+    m_description = QStringLiteral("Volo One build %1 · %2").arg(config.build()).arg(m_releaseDate);
     setUpdateState(UpdateState::State::Idle);
     emit updateFound();
 }

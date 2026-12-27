@@ -1,10 +1,12 @@
 #include <QSignalSpy>
 #include <QTest>
+#include <QDateTime>
 #include <QUuid>
 
 #include "core/controllers/voloConfig.h"
 #include "secureQSettings.h"
 #include "ui/controllers/updateUiController.h"
+#include "version.h"
 #include "utils/testCoreController.h"
 #include "utils/testUtils.h"
 #include "vpnConnection.h"
@@ -134,6 +136,14 @@ private slots:
         QCOMPARE(m_coreController->m_serversRepository->serversCount(), 1);
     }
 
+    void reportsVoloBuildIdentity()
+    {
+        const QString version = m_coreController->m_settingsController->getAppVersion();
+        QVERIFY(version.startsWith(QString("Volo One build %1").arg(VoloConfig::currentBuild)));
+        QVERIFY(version.contains(QDateTime::currentDateTime().toString("MMM d yyyy")));
+        QVERIFY(!version.startsWith(QString(APP_VERSION)));
+    }
+
     void greenUpdateFlagFeedsSharedUiState()
     {
         UpdateUiController *ui = m_coreController->findChild<UpdateUiController *>();
@@ -142,7 +152,8 @@ private slots:
         const QByteArray config = R"({"build":6,"update_flag":"green","config_version":2,"check_minutes":30,"apk_urls":["https://example.invalid/volo-windows.exe"]})";
         m_coreController->m_updateController->applyVoloConfig(config);
         QCOMPARE(found.count(), 1);
-        QCOMPARE(ui->getVersion(), QString("6"));
+        QCOMPARE(ui->getVersion(), QString("Volo One build 6"));
+        QVERIFY(ui->getDescription().contains(QDateTime::currentDateTime().toString(Qt::ISODate).left(10)));
         QCOMPARE(ui->getUpdateState(), static_cast<int>(UpdateState::State::Idle));
 
         QSignalSpy notFound(ui, &UpdateUiController::updateNotFound);
