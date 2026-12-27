@@ -53,8 +53,6 @@ namespace {
         }
         return apps;
     }
-#endif
-
     QStringList voloStringList(const QJsonValue &value)
     {
         QStringList result;
