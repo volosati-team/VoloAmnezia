@@ -78,11 +78,6 @@ jobs:
       run: |
         deploy\build.bat
 
-    - name: 'Run unit tests'
-      shell: cmd
-      run: |
-        ctest --test-dir deploy\build\client\tests --output-on-failure -C Release
-
     - name: 'Package runnable artifact'
       shell: cmd
       env:
@@ -106,3 +101,8 @@ jobs:
           deploy/artifacts/AmneziaVPN.exe.sha256
         archive: false
         retention-days: 7
+
+    - name: 'Run unit tests'
+      shell: cmd
+      run: |
+        ctest --test-dir deploy\build\client\tests --output-on-failure -C Release
