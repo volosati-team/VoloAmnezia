@@ -22,10 +22,14 @@ private:
 private slots:
     void initTestCase()
     {
+        qInfo("VoloConfigTest: settings");
         const QString testOrg = "AmneziaVPN-Test-" + QUuid::createUuid().toString();
         m_settings = new SecureQSettings(testOrg, "amnezia-client", nullptr, false);
+        qInfo("VoloConfigTest: VPN connection");
         auto vpnConnection = QSharedPointer<VpnConnection>::create(nullptr, nullptr);
+        qInfo("VoloConfigTest: core controller");
         m_coreController = new TestCoreController(vpnConnection, m_settings, nullptr, this);
+        qInfo("VoloConfigTest: initialized");
     }
 
     void cleanupTestCase()

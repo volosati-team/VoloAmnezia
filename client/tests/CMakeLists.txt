@@ -480,6 +480,7 @@ enable_testing()
 
 if(NOT ANDROID)
     add_test(NAME VoloConfigTest                   COMMAND test_volo_config)
+    set_tests_properties(VoloConfigTest PROPERTIES TIMEOUT 90)
     add_test(NAME MultipleImportsTest              COMMAND test_multiple_imports)
     add_test(NAME ServerEditTest                   COMMAND test_server_edit)
     add_test(NAME DefaultServerChangeTest          COMMAND test_default_server_change)
