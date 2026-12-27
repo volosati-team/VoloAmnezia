@@ -43,7 +43,13 @@ public:
         , m_apiCountryModel(apiCountryModelProtected())
         , m_apiCountryListModel(apiCountryListModelProtected())
         , m_apiConfigsCountryListModel(apiConfigsCountryListModelProtected())
+        , m_updateController(updateControllerProtected())
     {
+    }
+
+    void applyVoloRemoteConfig(const QString &configJson, const QString &sitesJson, bool manual, bool reconnect)
+    {
+        applyVoloRemoteConfigProtected(configJson, sitesJson, manual, reconnect);
     }
 
     SecureServersRepository *m_serversRepository;
@@ -79,6 +85,7 @@ public:
     ApiCountryModel *m_apiCountryModel;
     ApiCountryListModel *m_apiCountryListModel;
     ApiCountryListModel *m_apiConfigsCountryListModel;
+    UpdateController *m_updateController;
 };
 
 #endif // TESTCORECONTROLLER_H
