@@ -452,8 +452,6 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
     }
 
     const QJsonObject configObject = configDocument.isObject() ? configDocument.object() : QJsonObject();
-    const QStringList wantedPackages = voloStringList(configObject.value("app_packages"));
-
     int sitesCount = 0;
     bool sitesApplied = false;
     if (!sitesJson.isEmpty()) {
@@ -472,6 +470,7 @@ void CoreController::applyVoloRemoteConfig(const QString &configJson, const QStr
     int appsCount = 0;
     bool appsApplied = false;
 #ifdef Q_OS_ANDROID
+    const QStringList wantedPackages = voloStringList(configObject.value("app_packages"));
     if (!wantedPackages.isEmpty()) {
         const QVector<InstalledAppInfo> apps = voloMatchedApps(AndroidController::instance()->getAppList(), wantedPackages);
         QVector<QPair<QString, QString>> appPairs;
