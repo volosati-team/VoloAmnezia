@@ -96,9 +96,15 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: VoloAmnezia-windows-x64
-        path: |
-          deploy/artifacts/VoloAmnezia-windows-x64.zip
-          deploy/artifacts/AmneziaVPN.exe.sha256
+        path: deploy/artifacts/VoloAmnezia-windows-x64.zip
+        archive: false
+        retention-days: 7
+
+    - name: 'Upload Windows artifact checksum'
+      uses: actions/upload-artifact@v7
+      with:
+        name: VoloAmnezia-windows-x64-sha256
+        path: deploy/artifacts/AmneziaVPN.exe.sha256
         archive: false
         retention-days: 7
 
