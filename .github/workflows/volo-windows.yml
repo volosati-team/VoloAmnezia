@@ -115,3 +115,12 @@ jobs:
         CTEST_OUTPUT_ON_FAILURE: 1
       run: |
         ctest --test-dir deploy\build\client\tests --output-on-failure -C Release
+        if errorlevel 1 (
+          deploy\build\client\Release\test_volo_config.exe
+          echo test_volo_config exit code %ERRORLEVEL%
+          deploy\build\client\Release\test_xray_generator_matrix.exe
+          echo test_xray_generator_matrix exit code %ERRORLEVEL%
+          deploy\build\client\Release\test_xray_config_model.exe
+          echo test_xray_config_model exit code %ERRORLEVEL%
+          exit /b 1
+        )
