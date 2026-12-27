@@ -201,6 +201,9 @@ void UpdateController::applyVoloConfig(const QByteArray &configJson)
         return;
     }
     checkVoloUpdate(config);
+    if (!m_voloUpdate) {
+        emit updateNotFound();
+    }
 }
 
 void UpdateController::checkVoloUpdate(const VoloConfig &config)
