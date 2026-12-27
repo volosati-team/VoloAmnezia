@@ -110,5 +110,8 @@ jobs:
 
     - name: 'Run unit tests'
       shell: cmd
+      env:
+        QT_QPA_PLATFORM: offscreen
+        CTEST_OUTPUT_ON_FAILURE: 1
       run: |
         ctest --test-dir deploy\build\client\tests --output-on-failure -C Release
