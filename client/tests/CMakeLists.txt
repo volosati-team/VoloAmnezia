@@ -7,6 +7,7 @@ function(amnezia_copy_runtime_dlls)
         return()
     endif()
     get_property(_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    set(_runtime_dll_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/utils/copyRuntimeDlls.cmake")
     foreach(_target ${_targets})
         get_target_property(_type ${_target} TYPE)
         if(_type STREQUAL "EXECUTABLE")
@@ -14,7 +15,7 @@ function(amnezia_copy_runtime_dlls)
                 COMMAND ${CMAKE_COMMAND}
                     -DDESTINATION=$<TARGET_FILE_DIR:${_target}>
                     "-DDLLS=$<TARGET_RUNTIME_DLLS:${_target}>"
-                    -P ${CMAKE_CURRENT_LIST_DIR}/utils/copyRuntimeDlls.cmake
+                    -P "${_runtime_dll_script}"
                 COMMAND_EXPAND_LISTS
             )
         endif()
