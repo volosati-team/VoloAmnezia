@@ -130,9 +130,9 @@ private slots:
         auto result = m_coreController->m_importCoreController->extractConfigFromData(key);
         m_coreController->m_importCoreController->importConfig(result.config);
         QCOMPARE(m_coreController->m_serversRepository->serversCount(), 1);
-        m_coreController->applyVoloRemoteConfig("not json", "", false, false);
+        m_coreController->applyVoloRemoteConfigProtected("not json", "", false, false);
         QCOMPARE(m_coreController->m_serversRepository->serversCount(), 1);
-        m_coreController->applyVoloRemoteConfig("{\"premium_key\":\"vpn://replacement\"}", "", false, false);
+        m_coreController->applyVoloRemoteConfigProtected("{\"premium_key\":\"vpn://replacement\"}", "", false, false);
         QCOMPARE(m_coreController->m_serversRepository->serversCount(), 1);
     }
 
@@ -150,14 +150,14 @@ private slots:
         QVERIFY(ui);
         QSignalSpy found(ui, &UpdateUiController::updateFound);
         const QByteArray config = R"({"build":6,"update_flag":"green","config_version":2,"check_minutes":30,"apk_urls":["https://example.invalid/volo-windows.exe"]})";
-        m_coreController->m_updateController->applyVoloConfig(config);
+        m_coreController->updateControllerProtected()->applyVoloConfig(config);
         QCOMPARE(found.count(), 1);
         QCOMPARE(ui->getVersion(), QString("Volo One build 6"));
         QVERIFY(ui->getDescription().contains(QDateTime::currentDateTime().toString(Qt::ISODate).left(10)));
         QCOMPARE(ui->getUpdateState(), static_cast<int>(UpdateState::State::Idle));
 
         QSignalSpy notFound(ui, &UpdateUiController::updateNotFound);
-        m_coreController->m_updateController->applyVoloConfig(
+        m_coreController->updateControllerProtected()->applyVoloConfig(
                 R"({"build":5,"update_flag":"red","config_version":2,"check_minutes":30,"apk_urls":[]})");
         QCOMPARE(notFound.count(), 1);
     }

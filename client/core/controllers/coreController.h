@@ -148,6 +148,11 @@ protected:
     ApiCountryModel* apiCountryModelProtected() const { return m_apiCountryModel; }
     ApiCountryListModel* apiCountryListModelProtected() const { return m_apiCountryListModel; }
     ApiCountryListModel* apiConfigsCountryListModelProtected() const { return m_apiConfigsCountryListModel; }
+    UpdateController* updateControllerProtected() const { return m_updateController; }
+    void applyVoloRemoteConfigProtected(const QString &configJson, const QString &sitesJson, bool manual, bool reconnect)
+    {
+        applyVoloRemoteConfig(configJson, sitesJson, manual, reconnect);
+    }
 
 private:
     void initRepositories();
