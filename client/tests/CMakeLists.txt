@@ -11,9 +11,10 @@ function(amnezia_copy_runtime_dlls)
         get_target_property(_type ${_target} TYPE)
         if(_type STREQUAL "EXECUTABLE")
             add_custom_command(TARGET ${_target} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "$<FILTER:$<TARGET_RUNTIME_DLLS:${_target}>,EXCLUDE,>"
-                    "$<TARGET_FILE_DIR:${_target}>"
+                COMMAND ${CMAKE_COMMAND}
+                    -DDESTINATION=$<TARGET_FILE_DIR:${_target}>
+                    "-DDLLS=$<TARGET_RUNTIME_DLLS:${_target}>"
+                    -P ${CMAKE_CURRENT_LIST_DIR}/utils/copyRuntimeDlls.cmake
                 COMMAND_EXPAND_LISTS
             )
         endif()
