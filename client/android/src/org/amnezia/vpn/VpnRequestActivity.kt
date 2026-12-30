@@ -68,6 +68,7 @@ class VpnRequestActivity : ComponentActivity() {
 
             else -> {
                 Log.w(TAG, "Vpn permission denied, resultCode: $resultCode")
+                VoloWidgetProvider.finishAction(applicationContext, VOLO_ACTION_VPN, false)
                 showOnVpnPermissionRejectDialog()
             }
         }

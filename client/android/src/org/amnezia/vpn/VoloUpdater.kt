@@ -35,43 +35,56 @@ object VoloUpdater {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun start(activity: AmneziaActivity) {
-        val context = activity.applicationContext
+    fun start(context: Context) {
+        val appContext = context.applicationContext
+        VoloWidgetProvider.beginAction(appContext, VOLO_ACTION_UPDATE)
+        toast(appContext, appContext.getString(R.string.volo_toast_update_started))
         scope.launch {
-            update(context)
+            try {
+                update(appContext)
+            } catch (e: Exception) {
+                Log.w(TAG, "Manual update failed: ${e.message}")
+                VoloWidgetProvider.finishAction(appContext, VOLO_ACTION_UPDATE, false)
+                toast(appContext, appContext.getString(R.string.volo_toast_update_failed))
+            }
         }
     }
 
     fun apkFile(context: Context): File =
         File(File(context.filesDir, "volo-update").apply { mkdirs() }, "volo-update.apk")
 
+    private fun finishManual(context: Context, success: Boolean, message: String) {
+        VoloWidgetProvider.finishAction(context, VOLO_ACTION_UPDATE, success)
+        toast(context, message)
+    }
+
     private suspend fun update(context: Context) {
         val configText = VoloRemote.fetchText(VoloRemote.CONFIG_PATH)
         if (configText == null) {
-            toast(context, context.getString(R.string.volo_toast_no_connection))
+            finishManual(context, false, context.getString(R.string.volo_toast_no_connection))
             return
         }
         val config = try {
             JSONObject(configText)
         } catch (e: Exception) {
             Log.w(TAG, "Invalid config: ${e.message}")
-            toast(context, context.getString(R.string.volo_toast_update_failed))
+            finishManual(context, false, context.getString(R.string.volo_toast_update_failed))
             return
         }
         val latestBuild = config.optInt("build", 0)
         VoloWidgetProvider.setUpdateAvailable(context, latestBuild > VoloRemote.APP_BUILD)
         VoloWidgetProvider.refreshAll(context, VpnStateStore.getVpnState())
         if (latestBuild <= VoloRemote.APP_BUILD) {
-            toast(context, context.getString(R.string.volo_toast_latest_version, VoloRemote.APP_BUILD))
+            finishManual(context, true, context.getString(R.string.volo_toast_latest_version, VoloRemote.APP_BUILD))
             return
         }
         val apkUrls = stringList(config.optJSONArray("apk_urls"))
         if (apkUrls.isEmpty()) {
-            toast(context, context.getString(R.string.volo_toast_update_failed))
+            finishManual(context, false, context.getString(R.string.volo_toast_update_failed))
             return
         }
         if (!context.packageManager.canRequestPackageInstalls()) {
-            toast(context, context.getString(R.string.volo_toast_allow_install))
+            finishManual(context, false, context.getString(R.string.volo_toast_allow_install))
             mainHandler.post {
                 try {
                     context.startActivity(
@@ -101,15 +114,16 @@ object VoloUpdater {
         }
         cancelProgress(context, PROGRESS_NOTIFICATION_ID)
         if (!downloaded) {
-            toast(context, context.getString(R.string.volo_toast_update_failed))
+            finishManual(context, false, context.getString(R.string.volo_toast_update_failed))
             return
         }
         VoloAutoUpdate.markDownloadedBuild(context, latestBuild)
         if (install(context, apkFile)) {
             VoloAutoUpdate.markPromptedBuild(latestBuild)
             VoloAutoUpdate.saveReconnectState()
+            finishManual(context, true, context.getString(R.string.volo_toast_update_downloaded))
         } else {
-            toast(context, context.getString(R.string.volo_toast_update_failed))
+            finishManual(context, false, context.getString(R.string.volo_toast_update_failed))
         }
     }
 

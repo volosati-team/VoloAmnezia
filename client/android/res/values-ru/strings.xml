@@ -47,4 +47,9 @@
     <string name="volo_config_channel">Конфигурация VoloAmnezia</string>
     <string name="volo_config_ready_title">Обновление конфигурации VoloAmnezia</string>
     <string name="volo_config_ready_text">Доступна версия конфигурации %1$d — нажмите, чтобы применить</string>
+    <string name="volo_toast_vpn_failed">Не удалось изменить состояние VPN</string>
+    <string name="volo_toast_config_updated">Конфигурация Volo обновлена</string>
+    <string name="volo_toast_config_failed">Не удалось применить конфигурацию Volo</string>
+    <string name="volo_toast_update_started">Проверяю обновление Volo One…</string>
+    <string name="volo_toast_update_downloaded">Обновление скачано — подтвердите установку</string>
 </resources>

@@ -59,6 +59,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.amnezia.vpn.protocol.getStatistics
 import org.amnezia.vpn.protocol.getStatus
 import org.amnezia.vpn.qt.QtAndroidController
@@ -277,7 +278,7 @@ class AmneziaActivity : QtActivity() {
 
                 VOLO_ACTION_UPDATE -> {
                     intent.removeExtra(VOLO_EXTRA_ACTION)
-                    VoloUpdater.start(this)
+                    VoloUpdater.start(applicationContext)
                 }
 
                 VOLO_ACTION_AUTO_CONFIG -> {
@@ -361,15 +362,25 @@ class AmneziaActivity : QtActivity() {
 
     private fun refreshVoloConfigManual() {
         mainScope.launch {
-            val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) }
-            val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) }
-            qtInitialized.await()
-            if (config == null) {
-                Toast.makeText(this@AmneziaActivity, R.string.volo_toast_no_connection, Toast.LENGTH_LONG).show()
-            } else {
-                QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites ?: "", true, true)
-                applyVoloUpdateState(config)
-                VoloAutoUpdate.recordConfigApplied(applicationContext, config)
+            resumeHandler.post { moveTaskToBack(false) }
+            try {
+                val config = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.CONFIG_PATH) }
+                val sites = withContext(Dispatchers.IO) { VoloRemote.fetchText(VoloRemote.SITES_PATH) }
+                if (config == null || sites == null) {
+                    VoloWidgetProvider.finishAction(applicationContext, VOLO_ACTION_REFRESH, false)
+                    Toast.makeText(this@AmneziaActivity, R.string.volo_toast_no_connection, Toast.LENGTH_LONG).show()
+                } else {
+                    withTimeout(30_000) { qtInitialized.await() }
+                    QtAndroidController.onVoloConfig(resolveVoloPremiumKey(config), sites, true, true)
+                    applyVoloUpdateState(config)
+                    VoloAutoUpdate.recordConfigApplied(applicationContext, config)
+                    VoloWidgetProvider.finishAction(applicationContext, VOLO_ACTION_REFRESH, true)
+                    Toast.makeText(this@AmneziaActivity, R.string.volo_toast_config_updated, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Manual config refresh failed: ${e.message}")
+                VoloWidgetProvider.finishAction(applicationContext, VOLO_ACTION_REFRESH, false)
+                Toast.makeText(this@AmneziaActivity, R.string.volo_toast_config_failed, Toast.LENGTH_LONG).show()
             }
             moveTaskToBack(false)
         }

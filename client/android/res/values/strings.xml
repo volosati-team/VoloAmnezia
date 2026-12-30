@@ -47,4 +47,9 @@
     <string name="volo_config_channel">VoloAmnezia config</string>
     <string name="volo_config_ready_title">VoloAmnezia config update</string>
     <string name="volo_config_ready_text">Config version %1$d is available — tap to apply</string>
+    <string name="volo_toast_vpn_failed">Could not change VPN state</string>
+    <string name="volo_toast_config_updated">Volo config updated</string>
+    <string name="volo_toast_config_failed">Failed to apply Volo config</string>
+    <string name="volo_toast_update_started">Checking for a Volo One update…</string>
+    <string name="volo_toast_update_downloaded">Update downloaded — confirm installation</string>
 </resources>
